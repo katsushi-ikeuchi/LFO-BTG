@@ -1,0 +1,302 @@
+{
+  "version": 3,
+  "meta": {
+    "name": "gap_lfo_mobile_franka_verify",
+    "description": "Verify all 4 mobile platform LfO skills (lfo-move-dx, lfo-move-dy, lfo-move-dz, lfo-rotate-dt) carrying Franka Panda."
+  },
+  "nodes": {
+    "move_forward": {
+      "type": "subgraph",
+      "ref": "move_forward_sg",
+      "inputs": {}
+    },
+    "move_left": {
+      "type": "subgraph",
+      "ref": "move_left_sg",
+      "inputs": {}
+    },
+    "lift_up": {
+      "type": "subgraph",
+      "ref": "lift_up_sg",
+      "inputs": {}
+    },
+    "rotate_right": {
+      "type": "subgraph",
+      "ref": "rotate_right_sg",
+      "inputs": {}
+    },
+    "rotate_left": {
+      "type": "subgraph",
+      "ref": "rotate_left_sg",
+      "inputs": {}
+    },
+    "done": {
+      "type": "end",
+      "status": "success"
+    },
+    "abort": {
+      "type": "end",
+      "status": "failure"
+    }
+  },
+  "edges": [
+    [
+      "START",
+      "move_forward"
+    ]
+  ],
+  "conditional_edges": {
+    "move_forward": {
+      "router_field": "exit",
+      "mapping": {
+        "arrived": "move_left",
+        "failed": "abort"
+      }
+    },
+    "move_left": {
+      "router_field": "exit",
+      "mapping": {
+        "arrived": "lift_up",
+        "failed": "abort"
+      }
+    },
+    "lift_up": {
+      "router_field": "exit",
+      "mapping": {
+        "arrived": "rotate_right",
+        "failed": "abort"
+      }
+    },
+    "rotate_right": {
+      "router_field": "exit",
+      "mapping": {
+        "rotated": "rotate_left",
+        "failed": "abort"
+      }
+    },
+    "rotate_left": {
+      "router_field": "exit",
+      "mapping": {
+        "rotated": "done",
+        "failed": "abort"
+      }
+    }
+  },
+  "subgraphs": {
+    "move_forward_sg": {
+      "skill": "lfo-move-dx",
+      "inputs": {},
+      "outputs": {
+        "moved_dx_m": {
+          "$ref": "move_dx.moved_dx_m"
+        }
+      },
+      "nodes": {
+        "move_dx": {
+          "type": "script",
+          "script": "scripts/base/move_dx.py",
+          "inputs": {
+            "dx_m": 0.25
+          }
+        },
+        "arrived": {
+          "type": "noop"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "move_dx"
+        ],
+        [
+          "move_dx",
+          "arrived"
+        ],
+        [
+          "arrived",
+          "END"
+        ]
+      ],
+      "conditional_edges": {},
+      "exit": {
+        "router_field": null,
+        "success_values": [
+          "arrived"
+        ]
+      },
+      "on_error": "failed"
+    },
+    "move_left_sg": {
+      "skill": "lfo-move-dy",
+      "inputs": {},
+      "outputs": {
+        "moved_dy_m": {
+          "$ref": "move_dy.moved_dy_m"
+        }
+      },
+      "nodes": {
+        "move_dy": {
+          "type": "script",
+          "script": "scripts/base/move_dy.py",
+          "inputs": {
+            "dy_m": 0.2
+          }
+        },
+        "arrived": {
+          "type": "noop"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "move_dy"
+        ],
+        [
+          "move_dy",
+          "arrived"
+        ],
+        [
+          "arrived",
+          "END"
+        ]
+      ],
+      "conditional_edges": {},
+      "exit": {
+        "router_field": null,
+        "success_values": [
+          "arrived"
+        ]
+      },
+      "on_error": "failed"
+    },
+    "lift_up_sg": {
+      "skill": "lfo-move-dz",
+      "inputs": {},
+      "outputs": {
+        "moved_dz_m": {
+          "$ref": "move_dz.moved_dz_m"
+        }
+      },
+      "nodes": {
+        "move_dz": {
+          "type": "script",
+          "script": "scripts/base/move_dz.py",
+          "inputs": {
+            "dz_m": 0.15
+          }
+        },
+        "arrived": {
+          "type": "noop"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "move_dz"
+        ],
+        [
+          "move_dz",
+          "arrived"
+        ],
+        [
+          "arrived",
+          "END"
+        ]
+      ],
+      "conditional_edges": {},
+      "exit": {
+        "router_field": null,
+        "success_values": [
+          "arrived"
+        ]
+      },
+      "on_error": "failed"
+    },
+    "rotate_right_sg": {
+      "skill": "lfo-rotate-dt",
+      "inputs": {},
+      "outputs": {
+        "rotated_dt_deg": {
+          "$ref": "rotate_dt.rotated_dt_deg"
+        }
+      },
+      "nodes": {
+        "rotate_dt": {
+          "type": "script",
+          "script": "scripts/base/rotate_dt.py",
+          "inputs": {
+            "dt_deg": 35.0
+          }
+        },
+        "rotated": {
+          "type": "noop"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "rotate_dt"
+        ],
+        [
+          "rotate_dt",
+          "rotated"
+        ],
+        [
+          "rotated",
+          "END"
+        ]
+      ],
+      "conditional_edges": {},
+      "exit": {
+        "router_field": null,
+        "success_values": [
+          "rotated"
+        ]
+      },
+      "on_error": "failed"
+    },
+    "rotate_left_sg": {
+      "skill": "lfo-rotate-dt",
+      "inputs": {},
+      "outputs": {
+        "rotated_dt_deg": {
+          "$ref": "rotate_dt.rotated_dt_deg"
+        }
+      },
+      "nodes": {
+        "rotate_dt": {
+          "type": "script",
+          "script": "scripts/base/rotate_dt.py",
+          "inputs": {
+            "dt_deg": -35.0
+          }
+        },
+        "rotated": {
+          "type": "noop"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "rotate_dt"
+        ],
+        [
+          "rotate_dt",
+          "rotated"
+        ],
+        [
+          "rotated",
+          "END"
+        ]
+      ],
+      "conditional_edges": {},
+      "exit": {
+        "router_field": null,
+        "success_values": [
+          "rotated"
+        ]
+      },
+      "on_error": "failed"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "skill": "lfo-rotate-dt",
+  "inputs": {"dt_deg": "float"},
+  "nodes": {
+    "rotate_dt": {
+      "type": "script",
+      "script": "scripts/rotate_dt.py",
+      "inputs": {"dt_deg": {"$ref": "in.dt_deg"}}
+    },
+    "rotated": {"type": "noop"}
+  },
+  "edges": [
+    ["START", "rotate_dt"],
+    ["rotate_dt", "rotated"],
+    ["rotated", "END"]
+  ],
+  "outputs": {
+    "base_pose_after": {"$ref": "rotate_dt.base_pose_after"},
+    "rotated_dt_deg": {"$ref": "rotate_dt.rotated_dt_deg"}
+  },
+  "exit": {"router_field": null, "success_values": ["rotated"]},
+  "on_error": "failed"
+}

@@ -1,0 +1,23 @@
+{
+  "skill": "lfo-move-dz",
+  "inputs": {"dz_m": "float"},
+  "nodes": {
+    "move_dz": {
+      "type": "script",
+      "script": "scripts/move_dz.py",
+      "inputs": {"dz_m": {"$ref": "in.dz_m"}}
+    },
+    "arrived": {"type": "noop"}
+  },
+  "edges": [
+    ["START", "move_dz"],
+    ["move_dz", "arrived"],
+    ["arrived", "END"]
+  ],
+  "outputs": {
+    "base_pose_after": {"$ref": "move_dz.base_pose_after"},
+    "moved_dz_m": {"$ref": "move_dz.moved_dz_m"}
+  },
+  "exit": {"router_field": null, "success_values": ["arrived"]},
+  "on_error": "failed"
+}

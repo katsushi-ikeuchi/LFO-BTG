@@ -1,0 +1,43 @@
+[project]
+name = "lfo-robotics"
+version = "0.1.0"
+description = "Standalone LfO (Learning-from-Observation) skill library & deterministic GaP v3 execution environment for Mobile Franka + Robotis HX5-D20."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "graph-as-policy-core",
+  "numpy>=1.26",
+  "scipy>=1.12",
+  "pyyaml>=6.0",
+  "pillow>=10",
+  "matplotlib>=3.8",
+  "imageio[ffmpeg]>=2.31",
+  "opencv-python-headless>=4.9",
+  "networkx>=3",
+  "httpx>=0.27",
+  "requests",
+  "fastapi>=0.115",
+  "uvicorn>=0.29",
+  "mujoco==3.6.0",
+  "torch>=2.2",
+  "gym>=0.26",
+  "h5py>=3.0",
+  "numba>=0.59",
+  "termcolor",
+  "tqdm",
+  "robosuite",
+]
+
+[project.scripts]
+gap = "gap.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["gap"]
+
+[tool.uv.sources]
+graph-as-policy-core = { path = "gap-core", editable = true }
+robosuite = { path = "third_party/robosuite", editable = true }

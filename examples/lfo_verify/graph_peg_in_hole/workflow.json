@@ -1,0 +1,432 @@
+{
+  "version": 3,
+  "meta": {
+    "name": "gap_lfo_square_peg_in_hole",
+    "description": "LFO-BT (GaP v3): perceive 30mm square peg and 31mm hole (1mm clearance) via RGB-D, grasp upper end of peg, lift, and insert compliantly using lfo-insert-nc-pr."
+  },
+  "nodes": {
+    "perceive_peg_and_hole": {
+      "type": "script",
+      "script": "scripts/perceive_peg_and_hole.py",
+      "inputs": {}
+    },
+    "grasp_approach": {
+      "type": "subgraph",
+      "ref": "grasp_approach_sg",
+      "inputs": {
+        "target_pose": {
+          "$ref": "perceive_peg_and_hole.above_peg"
+        }
+      }
+    },
+    "grasp_descend": {
+      "type": "subgraph",
+      "ref": "grasp_descend_sg",
+      "inputs": {
+        "target_pose": {
+          "$ref": "perceive_peg_and_hole.grasp_peg"
+        }
+      }
+    },
+    "close_gripper": {
+      "type": "tool",
+      "tool": "robot.close_gripper",
+      "inputs": {
+        "settle_steps": 25,
+        "arm_id": 0
+      }
+    },
+    "pick_peg": {
+      "type": "subgraph",
+      "ref": "pick_peg_sg",
+      "inputs": {
+        "ee_pose_at_grasp": {
+          "$ref": "grasp_descend.ee_pose_after"
+        }
+      }
+    },
+    "insert_peg": {
+      "type": "subgraph",
+      "ref": "insert_peg_sg",
+      "inputs": {
+        "hole_pose": {
+          "$ref": "perceive_peg_and_hole.hole_entry_pose"
+        }
+      }
+    },
+    "open_gripper": {
+      "type": "tool",
+      "tool": "robot.open_gripper",
+      "inputs": {
+        "settle_steps": 20,
+        "arm_id": 0
+      }
+    },
+    "retract": {
+      "type": "subgraph",
+      "ref": "retract_sg",
+      "inputs": {
+        "ee_pose_at_grasp": {
+          "$ref": "insert_peg.seated_pose"
+        }
+      }
+    },
+    "done": {
+      "type": "end",
+      "status": "success"
+    },
+    "abort": {
+      "type": "end",
+      "status": "failure",
+      "recovery": [
+        {
+          "tool": "robot.open_gripper",
+          "inputs": {}
+        },
+        {
+          "tool": "robot.go_home",
+          "inputs": {}
+        }
+      ]
+    }
+  },
+  "edges": [
+    [
+      "START",
+      "perceive_peg_and_hole"
+    ],
+    [
+      "perceive_peg_and_hole",
+      "grasp_approach"
+    ],
+    [
+      "close_gripper",
+      "pick_peg"
+    ],
+    [
+      "open_gripper",
+      "retract"
+    ]
+  ],
+  "conditional_edges": {
+    "grasp_approach": {
+      "router_field": "exit",
+      "mapping": {
+        "arrived": "grasp_descend",
+        "failed": "abort"
+      }
+    },
+    "grasp_descend": {
+      "router_field": "exit",
+      "mapping": {
+        "arrived": "close_gripper",
+        "failed": "abort"
+      }
+    },
+    "pick_peg": {
+      "router_field": "exit",
+      "mapping": {
+        "detached": "insert_peg",
+        "failed": "abort"
+      }
+    },
+    "insert_peg": {
+      "router_field": "exit",
+      "mapping": {
+        "seated": "open_gripper",
+        "jammed": "abort",
+        "failed": "abort"
+      }
+    },
+    "retract": {
+      "router_field": "exit",
+      "mapping": {
+        "detached": "done",
+        "failed": "abort"
+      }
+    }
+  },
+  "subgraphs": {
+    "grasp_approach_sg": {
+      "skill": "lfo-bring-nc-nc",
+      "inputs": {
+        "target_pose": "Se3Pose"
+      },
+      "outputs": {
+        "ee_pose_after": {
+          "$ref": "bring_to_pose.ee_pose_after"
+        }
+      },
+      "nodes": {
+        "bring_to_pose": {
+          "type": "script",
+          "script": "scripts/lfo/bring_to_pose.py",
+          "inputs": {
+            "target_pose": {
+              "$ref": "in.target_pose"
+            },
+            "arm_id": 0
+          }
+        },
+        "arrived": {
+          "type": "noop"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "bring_to_pose"
+        ],
+        [
+          "bring_to_pose",
+          "arrived"
+        ],
+        [
+          "arrived",
+          "END"
+        ]
+      ],
+      "conditional_edges": {},
+      "exit": {
+        "router_field": null,
+        "success_values": [
+          "arrived"
+        ]
+      },
+      "on_error": "failed"
+    },
+    "grasp_descend_sg": {
+      "skill": "lfo-bring-nc-nc",
+      "inputs": {
+        "target_pose": "Se3Pose"
+      },
+      "outputs": {
+        "ee_pose_after": {
+          "$ref": "bring_to_pose.ee_pose_after"
+        }
+      },
+      "nodes": {
+        "bring_to_pose": {
+          "type": "script",
+          "script": "scripts/lfo/bring_to_pose.py",
+          "inputs": {
+            "target_pose": {
+              "$ref": "in.target_pose"
+            },
+            "arm_id": 0
+          }
+        },
+        "arrived": {
+          "type": "noop"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "bring_to_pose"
+        ],
+        [
+          "bring_to_pose",
+          "arrived"
+        ],
+        [
+          "arrived",
+          "END"
+        ]
+      ],
+      "conditional_edges": {},
+      "exit": {
+        "router_field": null,
+        "success_values": [
+          "arrived"
+        ]
+      },
+      "on_error": "failed"
+    },
+    "pick_peg_sg": {
+      "skill": "lfo-pick-pc-nc",
+      "inputs": {
+        "ee_pose_at_grasp": "Se3Pose"
+      },
+      "outputs": {
+        "ee_pose_after": {
+          "$ref": "pick_detach.ee_pose_after"
+        }
+      },
+      "nodes": {
+        "pick_detach": {
+          "type": "script",
+          "script": "scripts/lfo/pick_detach.py",
+          "inputs": {
+            "ee_pose_at_grasp": {
+              "$ref": "in.ee_pose_at_grasp"
+            },
+            "arm_id": 0,
+            "detach_dir": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "lift_distance_m": 0.1
+          }
+        },
+        "detached": {
+          "type": "noop"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "pick_detach"
+        ],
+        [
+          "pick_detach",
+          "detached"
+        ],
+        [
+          "detached",
+          "END"
+        ]
+      ],
+      "conditional_edges": {},
+      "exit": {
+        "router_field": null,
+        "success_values": [
+          "detached"
+        ]
+      },
+      "on_error": "failed"
+    },
+    "insert_peg_sg": {
+      "skill": "lfo-insert-nc-pr",
+      "inputs": {
+        "hole_pose": "Se3Pose"
+      },
+      "outputs": {
+        "seated_pose": {
+          "$ref": "insert_and_seat.seated_pose"
+        },
+        "insertion_depth_m": {
+          "$ref": "insert_and_seat.insertion_depth_m"
+        }
+      },
+      "nodes": {
+        "insert_and_seat": {
+          "type": "script",
+          "script": "scripts/lfo/insert_and_seat.py",
+          "inputs": {
+            "hole_pose": {
+              "$ref": "in.hole_pose"
+            },
+            "arm_id": 0,
+            "insert_dir": [
+              0.0,
+              0.0,
+              -1.0
+            ],
+            "approach_clearance_m": 0.025,
+            "lateral_force_threshold_n": 1.2,
+            "seat_force_threshold_n": 4.0,
+            "force_limit_n": 90.0,
+            "compliance_gain_m_per_n": 0.0004,
+            "speed_m_s": 0.015,
+            "max_depth_m": 0.062,
+            "min_seat_depth_m": 0.045,
+            "search_radius_m": 0.008,
+            "control_dt": 0.05
+          }
+        },
+        "seated": {
+          "type": "noop"
+        },
+        "jammed": {
+          "type": "noop"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "insert_and_seat"
+        ],
+        [
+          "seated",
+          "END"
+        ],
+        [
+          "jammed",
+          "END"
+        ]
+      ],
+      "conditional_edges": {
+        "insert_and_seat": {
+          "router_field": "route",
+          "mapping": {
+            "seated": "seated",
+            "jammed": "jammed"
+          }
+        }
+      },
+      "exit": {
+        "router_field": null,
+        "success_values": [
+          "seated"
+        ]
+      },
+      "on_error": "failed"
+    },
+    "retract_sg": {
+      "skill": "lfo-pick-pc-nc",
+      "inputs": {
+        "ee_pose_at_grasp": "Se3Pose"
+      },
+      "outputs": {
+        "ee_pose_after": {
+          "$ref": "pick_detach.ee_pose_after"
+        }
+      },
+      "nodes": {
+        "pick_detach": {
+          "type": "script",
+          "script": "scripts/lfo/pick_detach.py",
+          "inputs": {
+            "ee_pose_at_grasp": {
+              "$ref": "in.ee_pose_at_grasp"
+            },
+            "arm_id": 0,
+            "detach_dir": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "lift_distance_m": 0.12
+          }
+        },
+        "detached": {
+          "type": "noop"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "pick_detach"
+        ],
+        [
+          "pick_detach",
+          "detached"
+        ],
+        [
+          "detached",
+          "END"
+        ]
+      ],
+      "conditional_edges": {},
+      "exit": {
+        "router_field": null,
+        "success_values": [
+          "detached"
+        ]
+      },
+      "on_error": "failed"
+    }
+  }
+}

@@ -1,0 +1,5 @@
+llm:
+  provider: openrouter
+  endpoint: http://127.0.0.1:9556/chat/completions
+  model: claude-sonnet-5
+  temperature: 0.2

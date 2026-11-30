@@ -1,0 +1,29 @@
+# Python / Virtualenv
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Runtime outputs & large media
+outputs/
+**/node_data/
+**/dag_trace.json
+**/*_preview/
+**/*_demo/
+*.mp4
+*.avi
+*.mov
+
+# Heavy third-party simulator assets (kept locally in third_party/robosuite/)
+third_party/robosuite/
+
+# Generated MJCF cache (auto-rebuilt from assets/panda_hx5/)
+examples/lfo_verify/assets/robotis_hx5_right_gripper.xml
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/

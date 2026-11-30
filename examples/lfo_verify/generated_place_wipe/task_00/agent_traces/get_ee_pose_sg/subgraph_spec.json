@@ -1,0 +1,18 @@
+{
+  "name": "get_ee_pose_sg",
+  "description": "Read the current end-effector pose of the arm holding the sponge",
+  "inputs": {},
+  "outputs": {
+    "ee_pose_before": "Se3Pose"
+  },
+  "exit": {
+    "router_field": null,
+    "success_values": [
+      "ready"
+    ]
+  },
+  "on_error": "failed",
+  "context": {},
+  "stage": null,
+  "generated": true
+}

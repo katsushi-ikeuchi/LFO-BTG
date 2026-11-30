@@ -1,0 +1,996 @@
+{
+  "version": 3,
+  "meta": {
+    "name": "gap_lfo_grasp_wipe_return",
+    "description": "Full GaP v3 workflow: grasp yellow sponge on desk, wipe 16 dirt markers clean with LfO force skills, and return sponge to original home pad."
+  },
+  "nodes": {
+    "perceive_scene": {
+      "type": "script",
+      "script": "scripts/perceive_scene.py",
+      "inputs": {}
+    },
+    "grasp_approach": {
+      "type": "subgraph",
+      "ref": "grasp_approach_sg",
+      "inputs": {
+        "target_pose": {
+          "$ref": "perceive_scene.above_sponge"
+        }
+      }
+    },
+    "grasp_descend": {
+      "type": "subgraph",
+      "ref": "grasp_descend_sg",
+      "inputs": {
+        "target_pose": {
+          "$ref": "perceive_scene.grasp_sponge"
+        }
+      }
+    },
+    "close_gripper": {
+      "type": "tool",
+      "tool": "robot.close_gripper",
+      "inputs": {
+        "settle_steps": 25,
+        "arm_id": 0
+      }
+    },
+    "pick_from_home": {
+      "type": "subgraph",
+      "ref": "pick_from_home_sg",
+      "inputs": {
+        "ee_pose_at_grasp": {
+          "$ref": "grasp_descend.ee_pose_after"
+        }
+      }
+    },
+    "bring_to_dirt": {
+      "type": "subgraph",
+      "ref": "bring_to_dirt_sg",
+      "inputs": {
+        "target_pose": {
+          "$ref": "perceive_scene.dirt_start"
+        }
+      }
+    },
+    "place_on_dirt": {
+      "type": "subgraph",
+      "ref": "place_on_dirt_sg",
+      "inputs": {
+        "ee_pose_before": {
+          "$ref": "bring_to_dirt.ee_pose_after"
+        }
+      }
+    },
+    "wipe_row1": {
+      "type": "subgraph",
+      "ref": "wipe_row1_sg",
+      "inputs": {
+        "contact_pose": {
+          "$ref": "place_on_dirt.contact_pose"
+        },
+        "wipe_distance_m": {
+          "$ref": "perceive_scene.wipe_y_dist"
+        }
+      }
+    },
+    "wipe_shift": {
+      "type": "subgraph",
+      "ref": "wipe_shift_sg",
+      "inputs": {
+        "contact_pose": {
+          "$ref": "wipe_row1.ee_pose_after"
+        },
+        "wipe_distance_m": {
+          "$ref": "perceive_scene.shift_x_dist"
+        }
+      }
+    },
+    "wipe_row2": {
+      "type": "subgraph",
+      "ref": "wipe_row2_sg",
+      "inputs": {
+        "contact_pose": {
+          "$ref": "wipe_shift.ee_pose_after"
+        },
+        "wipe_distance_m": {
+          "$ref": "perceive_scene.wipe_y_dist"
+        }
+      }
+    },
+    "pick_after_wipe": {
+      "type": "subgraph",
+      "ref": "pick_after_wipe_sg",
+      "inputs": {
+        "ee_pose_at_grasp": {
+          "$ref": "wipe_row2.ee_pose_after"
+        }
+      }
+    },
+    "bring_to_home": {
+      "type": "subgraph",
+      "ref": "bring_to_home_sg",
+      "inputs": {
+        "target_pose": {
+          "$ref": "perceive_scene.return_above"
+        }
+      }
+    },
+    "place_on_home": {
+      "type": "subgraph",
+      "ref": "place_on_home_sg",
+      "inputs": {
+        "ee_pose_before": {
+          "$ref": "bring_to_home.ee_pose_after"
+        }
+      }
+    },
+    "open_gripper": {
+      "type": "tool",
+      "tool": "robot.open_gripper",
+      "inputs": {
+        "settle_steps": 20,
+        "arm_id": 0
+      }
+    },
+    "retract": {
+      "type": "subgraph",
+      "ref": "retract_sg",
+      "inputs": {
+        "ee_pose_at_grasp": {
+          "$ref": "place_on_home.contact_pose"
+        }
+      }
+    },
+    "done": {
+      "type": "end",
+      "status": "success"
+    },
+    "abort": {
+      "type": "end",
+      "status": "failure",
+      "recovery": [
+        {
+          "tool": "robot.open_gripper",
+          "inputs": {}
+        },
+        {
+          "tool": "robot.go_home",
+          "inputs": {}
+        }
+      ]
+    }
+  },
+  "edges": [
+    [
+      "START",
+      "perceive_scene"
+    ],
+    [
+      "perceive_scene",
+      "grasp_approach"
+    ],
+    [
+      "close_gripper",
+      "pick_from_home"
+    ],
+    [
+      "open_gripper",
+      "retract"
+    ]
+  ],
+  "conditional_edges": {
+    "grasp_approach": {
+      "router_field": "exit",
+      "mapping": {
+        "arrived": "grasp_descend",
+        "failed": "abort"
+      }
+    },
+    "grasp_descend": {
+      "router_field": "exit",
+      "mapping": {
+        "arrived": "close_gripper",
+        "failed": "abort"
+      }
+    },
+    "pick_from_home": {
+      "router_field": "exit",
+      "mapping": {
+        "detached": "bring_to_dirt",
+        "failed": "abort"
+      }
+    },
+    "bring_to_dirt": {
+      "router_field": "exit",
+      "mapping": {
+        "arrived": "place_on_dirt",
+        "failed": "abort"
+      }
+    },
+    "place_on_dirt": {
+      "router_field": "exit",
+      "mapping": {
+        "contacted": "wipe_row1",
+        "failed": "abort"
+      }
+    },
+    "wipe_row1": {
+      "router_field": "exit",
+      "mapping": {
+        "wiped": "wipe_shift",
+        "detached": "abort",
+        "failed": "abort"
+      }
+    },
+    "wipe_shift": {
+      "router_field": "exit",
+      "mapping": {
+        "wiped": "wipe_row2",
+        "detached": "abort",
+        "failed": "abort"
+      }
+    },
+    "wipe_row2": {
+      "router_field": "exit",
+      "mapping": {
+        "wiped": "pick_after_wipe",
+        "detached": "abort",
+        "failed": "abort"
+      }
+    },
+    "pick_after_wipe": {
+      "router_field": "exit",
+      "mapping": {
+        "detached": "bring_to_home",
+        "failed": "abort"
+      }
+    },
+    "bring_to_home": {
+      "router_field": "exit",
+      "mapping": {
+        "arrived": "place_on_home",
+        "failed": "abort"
+      }
+    },
+    "place_on_home": {
+      "router_field": "exit",
+      "mapping": {
+        "contacted": "open_gripper",
+        "failed": "abort"
+      }
+    },
+    "retract": {
+      "router_field": "exit",
+      "mapping": {
+        "detached": "done",
+        "failed": "abort"
+      }
+    }
+  },
+  "subgraphs": {
+    "grasp_approach_sg": {
+      "skill": "lfo-bring-nc-nc",
+      "inputs": {
+        "target_pose": "Se3Pose"
+      },
+      "outputs": {
+        "ee_pose_after": {
+          "$ref": "bring_to_pose.ee_pose_after"
+        }
+      },
+      "nodes": {
+        "bring_to_pose": {
+          "type": "script",
+          "script": "scripts/lfo/bring_to_pose.py",
+          "inputs": {
+            "target_pose": {
+              "$ref": "in.target_pose"
+            },
+            "arm_id": 0
+          }
+        },
+        "arrived": {
+          "type": "noop"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "bring_to_pose"
+        ],
+        [
+          "bring_to_pose",
+          "arrived"
+        ],
+        [
+          "arrived",
+          "END"
+        ]
+      ],
+      "conditional_edges": {},
+      "exit": {
+        "router_field": null,
+        "success_values": [
+          "arrived"
+        ]
+      },
+      "on_error": "failed"
+    },
+    "grasp_descend_sg": {
+      "skill": "lfo-bring-nc-nc",
+      "inputs": {
+        "target_pose": "Se3Pose"
+      },
+      "outputs": {
+        "ee_pose_after": {
+          "$ref": "bring_to_pose.ee_pose_after"
+        }
+      },
+      "nodes": {
+        "bring_to_pose": {
+          "type": "script",
+          "script": "scripts/lfo/bring_to_pose.py",
+          "inputs": {
+            "target_pose": {
+              "$ref": "in.target_pose"
+            },
+            "arm_id": 0
+          }
+        },
+        "arrived": {
+          "type": "noop"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "bring_to_pose"
+        ],
+        [
+          "bring_to_pose",
+          "arrived"
+        ],
+        [
+          "arrived",
+          "END"
+        ]
+      ],
+      "conditional_edges": {},
+      "exit": {
+        "router_field": null,
+        "success_values": [
+          "arrived"
+        ]
+      },
+      "on_error": "failed"
+    },
+    "pick_from_home_sg": {
+      "skill": "lfo-pick-pc-nc",
+      "inputs": {
+        "ee_pose_at_grasp": "Se3Pose"
+      },
+      "outputs": {
+        "ee_pose_after": {
+          "$ref": "pick_detach.ee_pose_after"
+        }
+      },
+      "nodes": {
+        "pick_detach": {
+          "type": "script",
+          "script": "scripts/lfo/pick_detach.py",
+          "inputs": {
+            "ee_pose_at_grasp": {
+              "$ref": "in.ee_pose_at_grasp"
+            },
+            "arm_id": 0,
+            "detach_dir": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "lift_distance_m": 0.1
+          }
+        },
+        "detached": {
+          "type": "noop"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "pick_detach"
+        ],
+        [
+          "pick_detach",
+          "detached"
+        ],
+        [
+          "detached",
+          "END"
+        ]
+      ],
+      "conditional_edges": {},
+      "exit": {
+        "router_field": null,
+        "success_values": [
+          "detached"
+        ]
+      },
+      "on_error": "failed"
+    },
+    "bring_to_dirt_sg": {
+      "skill": "lfo-bring-nc-nc",
+      "inputs": {
+        "target_pose": "Se3Pose"
+      },
+      "outputs": {
+        "ee_pose_after": {
+          "$ref": "bring_to_pose.ee_pose_after"
+        }
+      },
+      "nodes": {
+        "bring_to_pose": {
+          "type": "script",
+          "script": "scripts/lfo/bring_to_pose.py",
+          "inputs": {
+            "target_pose": {
+              "$ref": "in.target_pose"
+            },
+            "arm_id": 0
+          }
+        },
+        "arrived": {
+          "type": "noop"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "bring_to_pose"
+        ],
+        [
+          "bring_to_pose",
+          "arrived"
+        ],
+        [
+          "arrived",
+          "END"
+        ]
+      ],
+      "conditional_edges": {},
+      "exit": {
+        "router_field": null,
+        "success_values": [
+          "arrived"
+        ]
+      },
+      "on_error": "failed"
+    },
+    "place_on_dirt_sg": {
+      "skill": "lfo-place-nc-pc",
+      "inputs": {
+        "ee_pose_before": "Se3Pose"
+      },
+      "outputs": {
+        "contact_pose": {
+          "$ref": "place_until_contact.contact_pose"
+        },
+        "peak_force_n": {
+          "$ref": "place_until_contact.peak_force_n"
+        }
+      },
+      "nodes": {
+        "place_until_contact": {
+          "type": "script",
+          "script": "scripts/lfo/place_until_contact.py",
+          "inputs": {
+            "ee_pose_before": {
+              "$ref": "in.ee_pose_before"
+            },
+            "arm_id": 0,
+            "attach_dir": [
+              0.0,
+              0.0,
+              -1.0
+            ],
+            "force_threshold_n": 2.5,
+            "force_limit_n": 40.0,
+            "speed_m_s": 0.04,
+            "max_distance_m": 0.1,
+            "control_dt": 0.05
+          }
+        },
+        "contacted": {
+          "type": "noop"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "place_until_contact"
+        ],
+        [
+          "place_until_contact",
+          "contacted"
+        ],
+        [
+          "contacted",
+          "END"
+        ]
+      ],
+      "conditional_edges": {},
+      "exit": {
+        "router_field": null,
+        "success_values": [
+          "contacted"
+        ]
+      },
+      "on_error": "failed"
+    },
+    "wipe_row1_sg": {
+      "skill": "lfo-wipe-pc1-pc1",
+      "inputs": {
+        "contact_pose": "Se3Pose",
+        "wipe_distance_m": "float"
+      },
+      "outputs": {
+        "ee_pose_after": {
+          "$ref": "wipe_surface.ee_pose_after"
+        },
+        "mean_normal_force_n": {
+          "$ref": "wipe_surface.mean_normal_force_n"
+        }
+      },
+      "nodes": {
+        "wipe_surface": {
+          "type": "script",
+          "script": "scripts/lfo/wipe_surface.py",
+          "inputs": {
+            "contact_pose": {
+              "$ref": "in.contact_pose"
+            },
+            "arm_id": 0,
+            "wipe_dir": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "surface_normal": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "wipe_distance_m": {
+              "$ref": "in.wipe_distance_m"
+            },
+            "target_force_n": 6.0,
+            "delta_zero_n": 0.3,
+            "delta_col_n": 40.0,
+            "normal_gain_m_per_n": 0.0004,
+            "speed_m_s": 0.045,
+            "control_dt": 0.05
+          }
+        },
+        "wiped": {
+          "type": "noop"
+        },
+        "detached": {
+          "type": "noop"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "wipe_surface"
+        ],
+        [
+          "wiped",
+          "END"
+        ],
+        [
+          "detached",
+          "END"
+        ]
+      ],
+      "conditional_edges": {
+        "wipe_surface": {
+          "router_field": "route",
+          "mapping": {
+            "wiped": "wiped",
+            "detached": "detached"
+          }
+        }
+      },
+      "exit": {
+        "router_field": null,
+        "success_values": [
+          "wiped"
+        ]
+      },
+      "on_error": "failed"
+    },
+    "wipe_shift_sg": {
+      "skill": "lfo-wipe-pc1-pc1",
+      "inputs": {
+        "contact_pose": "Se3Pose",
+        "wipe_distance_m": "float"
+      },
+      "outputs": {
+        "ee_pose_after": {
+          "$ref": "wipe_surface.ee_pose_after"
+        },
+        "mean_normal_force_n": {
+          "$ref": "wipe_surface.mean_normal_force_n"
+        }
+      },
+      "nodes": {
+        "wipe_surface": {
+          "type": "script",
+          "script": "scripts/lfo/wipe_surface.py",
+          "inputs": {
+            "contact_pose": {
+              "$ref": "in.contact_pose"
+            },
+            "arm_id": 0,
+            "wipe_dir": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "surface_normal": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "wipe_distance_m": {
+              "$ref": "in.wipe_distance_m"
+            },
+            "target_force_n": 6.0,
+            "delta_zero_n": 0.3,
+            "delta_col_n": 40.0,
+            "normal_gain_m_per_n": 0.0004,
+            "speed_m_s": 0.045,
+            "control_dt": 0.05
+          }
+        },
+        "wiped": {
+          "type": "noop"
+        },
+        "detached": {
+          "type": "noop"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "wipe_surface"
+        ],
+        [
+          "wiped",
+          "END"
+        ],
+        [
+          "detached",
+          "END"
+        ]
+      ],
+      "conditional_edges": {
+        "wipe_surface": {
+          "router_field": "route",
+          "mapping": {
+            "wiped": "wiped",
+            "detached": "detached"
+          }
+        }
+      },
+      "exit": {
+        "router_field": null,
+        "success_values": [
+          "wiped"
+        ]
+      },
+      "on_error": "failed"
+    },
+    "wipe_row2_sg": {
+      "skill": "lfo-wipe-pc1-pc1",
+      "inputs": {
+        "contact_pose": "Se3Pose",
+        "wipe_distance_m": "float"
+      },
+      "outputs": {
+        "ee_pose_after": {
+          "$ref": "wipe_surface.ee_pose_after"
+        },
+        "mean_normal_force_n": {
+          "$ref": "wipe_surface.mean_normal_force_n"
+        }
+      },
+      "nodes": {
+        "wipe_surface": {
+          "type": "script",
+          "script": "scripts/lfo/wipe_surface.py",
+          "inputs": {
+            "contact_pose": {
+              "$ref": "in.contact_pose"
+            },
+            "arm_id": 0,
+            "wipe_dir": [
+              0.0,
+              -1.0,
+              0.0
+            ],
+            "surface_normal": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "wipe_distance_m": {
+              "$ref": "in.wipe_distance_m"
+            },
+            "target_force_n": 6.0,
+            "delta_zero_n": 0.3,
+            "delta_col_n": 40.0,
+            "normal_gain_m_per_n": 0.0004,
+            "speed_m_s": 0.045,
+            "control_dt": 0.05
+          }
+        },
+        "wiped": {
+          "type": "noop"
+        },
+        "detached": {
+          "type": "noop"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "wipe_surface"
+        ],
+        [
+          "wiped",
+          "END"
+        ],
+        [
+          "detached",
+          "END"
+        ]
+      ],
+      "conditional_edges": {
+        "wipe_surface": {
+          "router_field": "route",
+          "mapping": {
+            "wiped": "wiped",
+            "detached": "detached"
+          }
+        }
+      },
+      "exit": {
+        "router_field": null,
+        "success_values": [
+          "wiped"
+        ]
+      },
+      "on_error": "failed"
+    },
+    "pick_after_wipe_sg": {
+      "skill": "lfo-pick-pc-nc",
+      "inputs": {
+        "ee_pose_at_grasp": "Se3Pose"
+      },
+      "outputs": {
+        "ee_pose_after": {
+          "$ref": "pick_detach.ee_pose_after"
+        }
+      },
+      "nodes": {
+        "pick_detach": {
+          "type": "script",
+          "script": "scripts/lfo/pick_detach.py",
+          "inputs": {
+            "ee_pose_at_grasp": {
+              "$ref": "in.ee_pose_at_grasp"
+            },
+            "arm_id": 0,
+            "detach_dir": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "lift_distance_m": 0.1
+          }
+        },
+        "detached": {
+          "type": "noop"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "pick_detach"
+        ],
+        [
+          "pick_detach",
+          "detached"
+        ],
+        [
+          "detached",
+          "END"
+        ]
+      ],
+      "conditional_edges": {},
+      "exit": {
+        "router_field": null,
+        "success_values": [
+          "detached"
+        ]
+      },
+      "on_error": "failed"
+    },
+    "bring_to_home_sg": {
+      "skill": "lfo-bring-nc-nc",
+      "inputs": {
+        "target_pose": "Se3Pose"
+      },
+      "outputs": {
+        "ee_pose_after": {
+          "$ref": "bring_to_pose.ee_pose_after"
+        }
+      },
+      "nodes": {
+        "bring_to_pose": {
+          "type": "script",
+          "script": "scripts/lfo/bring_to_pose.py",
+          "inputs": {
+            "target_pose": {
+              "$ref": "in.target_pose"
+            },
+            "arm_id": 0
+          }
+        },
+        "arrived": {
+          "type": "noop"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "bring_to_pose"
+        ],
+        [
+          "bring_to_pose",
+          "arrived"
+        ],
+        [
+          "arrived",
+          "END"
+        ]
+      ],
+      "conditional_edges": {},
+      "exit": {
+        "router_field": null,
+        "success_values": [
+          "arrived"
+        ]
+      },
+      "on_error": "failed"
+    },
+    "place_on_home_sg": {
+      "skill": "lfo-place-nc-pc",
+      "inputs": {
+        "ee_pose_before": "Se3Pose"
+      },
+      "outputs": {
+        "contact_pose": {
+          "$ref": "place_until_contact.contact_pose"
+        },
+        "peak_force_n": {
+          "$ref": "place_until_contact.peak_force_n"
+        }
+      },
+      "nodes": {
+        "place_until_contact": {
+          "type": "script",
+          "script": "scripts/lfo/place_until_contact.py",
+          "inputs": {
+            "ee_pose_before": {
+              "$ref": "in.ee_pose_before"
+            },
+            "arm_id": 0,
+            "attach_dir": [
+              0.0,
+              0.0,
+              -1.0
+            ],
+            "force_threshold_n": 2.5,
+            "force_limit_n": 40.0,
+            "speed_m_s": 0.04,
+            "max_distance_m": 0.12,
+            "control_dt": 0.05
+          }
+        },
+        "contacted": {
+          "type": "noop"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "place_until_contact"
+        ],
+        [
+          "place_until_contact",
+          "contacted"
+        ],
+        [
+          "contacted",
+          "END"
+        ]
+      ],
+      "conditional_edges": {},
+      "exit": {
+        "router_field": null,
+        "success_values": [
+          "contacted"
+        ]
+      },
+      "on_error": "failed"
+    },
+    "retract_sg": {
+      "skill": "lfo-pick-pc-nc",
+      "inputs": {
+        "ee_pose_at_grasp": "Se3Pose"
+      },
+      "outputs": {
+        "ee_pose_after": {
+          "$ref": "pick_detach.ee_pose_after"
+        }
+      },
+      "nodes": {
+        "pick_detach": {
+          "type": "script",
+          "script": "scripts/lfo/pick_detach.py",
+          "inputs": {
+            "ee_pose_at_grasp": {
+              "$ref": "in.ee_pose_at_grasp"
+            },
+            "arm_id": 0,
+            "detach_dir": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "lift_distance_m": 0.12
+          }
+        },
+        "detached": {
+          "type": "noop"
+        }
+      },
+      "edges": [
+        [
+          "START",
+          "pick_detach"
+        ],
+        [
+          "pick_detach",
+          "detached"
+        ],
+        [
+          "detached",
+          "END"
+        ]
+      ],
+      "conditional_edges": {},
+      "exit": {
+        "router_field": null,
+        "success_values": [
+          "detached"
+        ]
+      },
+      "on_error": "failed"
+    }
+  }
+}

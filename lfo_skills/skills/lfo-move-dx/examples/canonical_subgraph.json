@@ -1,0 +1,23 @@
+{
+  "skill": "lfo-move-dx",
+  "inputs": {"dx_m": "float"},
+  "nodes": {
+    "move_dx": {
+      "type": "script",
+      "script": "scripts/move_dx.py",
+      "inputs": {"dx_m": {"$ref": "in.dx_m"}}
+    },
+    "arrived": {"type": "noop"}
+  },
+  "edges": [
+    ["START", "move_dx"],
+    ["move_dx", "arrived"],
+    ["arrived", "END"]
+  ],
+  "outputs": {
+    "base_pose_after": {"$ref": "move_dx.base_pose_after"},
+    "moved_dx_m": {"$ref": "move_dx.moved_dx_m"}
+  },
+  "exit": {"router_field": null, "success_values": ["arrived"]},
+  "on_error": "failed"
+}

@@ -1,0 +1,38 @@
+{
+  "skill": "lfo-wipe-pc1-pc1",
+  "inputs": {"contact_pose": "Se3Pose"},
+  "nodes": {
+    "wipe_surface": {
+      "type": "script",
+      "script": "scripts/wipe_surface.py",
+      "inputs": {
+        "contact_pose": {"$ref": "in.contact_pose"},
+        "arm_id": 0,
+        "wipe_dir": [0.0, 1.0, 0.0],
+        "surface_normal": [0.0, 0.0, 1.0]
+      }
+    },
+    "wiped": {"type": "noop"},
+    "detached": {"type": "noop"}
+  },
+  "edges": [
+    ["START", "wipe_surface"],
+    ["wiped", "END"],
+    ["detached", "END"]
+  ],
+  "conditional_edges": {
+    "wipe_surface": {
+      "router_field": "route",
+      "mapping": {
+        "wiped": "wiped",
+        "detached": "detached"
+      }
+    }
+  },
+  "outputs": {
+    "ee_pose_after": {"$ref": "wipe_surface.ee_pose_after"},
+    "mean_normal_force_n": {"$ref": "wipe_surface.mean_normal_force_n"}
+  },
+  "exit": {"router_field": null, "success_values": ["wiped"]},
+  "on_error": "failed"
+}

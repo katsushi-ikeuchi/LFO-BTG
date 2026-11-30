@@ -1,0 +1,21 @@
+{
+  "name": "lower_sponge_sg",
+  "description": "Lower the held sponge straight down onto the table until contact force is detected",
+  "inputs": {
+    "ee_pose_before": "Se3Pose"
+  },
+  "outputs": {
+    "contact_pose": "Se3Pose",
+    "peak_force_n": "float"
+  },
+  "exit": {
+    "router_field": null,
+    "success_values": [
+      "contacted"
+    ]
+  },
+  "on_error": "failed",
+  "context": {},
+  "stage": null,
+  "generated": false
+}

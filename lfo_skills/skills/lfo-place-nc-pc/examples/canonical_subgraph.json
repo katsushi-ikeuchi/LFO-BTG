@@ -1,0 +1,27 @@
+{
+  "skill": "lfo-place-nc-pc",
+  "inputs": {"ee_pose_before": "Se3Pose"},
+  "nodes": {
+    "place_until_contact": {
+      "type": "script",
+      "script": "scripts/place_until_contact.py",
+      "inputs": {
+        "ee_pose_before": {"$ref": "in.ee_pose_before"},
+        "arm_id": 0,
+        "attach_dir": [0.0, 0.0, -1.0]
+      }
+    },
+    "contacted": {"type": "noop"}
+  },
+  "edges": [
+    ["START", "place_until_contact"],
+    ["place_until_contact", "contacted"],
+    ["contacted", "END"]
+  ],
+  "outputs": {
+    "contact_pose": {"$ref": "place_until_contact.contact_pose"},
+    "peak_force_n": {"$ref": "place_until_contact.peak_force_n"}
+  },
+  "exit": {"router_field": null, "success_values": ["contacted"]},
+  "on_error": "failed"
+}

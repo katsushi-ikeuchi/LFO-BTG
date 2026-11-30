@@ -1,0 +1,21 @@
+{
+  "name": "wipe_table_sg",
+  "description": "Wipe the held sponge across the table surface while maintaining normal contact force",
+  "inputs": {
+    "contact_pose": "Se3Pose"
+  },
+  "outputs": {
+    "ee_pose_after": "Se3Pose",
+    "mean_normal_force_n": "float"
+  },
+  "exit": {
+    "router_field": null,
+    "success_values": [
+      "wiped"
+    ]
+  },
+  "on_error": "failed",
+  "context": {},
+  "stage": null,
+  "generated": false
+}

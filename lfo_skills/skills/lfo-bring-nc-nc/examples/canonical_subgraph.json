@@ -1,0 +1,25 @@
+{
+  "skill": "lfo-bring-nc-nc",
+  "inputs": {"target_pose": "Se3Pose"},
+  "nodes": {
+    "bring_to_pose": {
+      "type": "script",
+      "script": "scripts/bring_to_pose.py",
+      "inputs": {
+        "target_pose": {"$ref": "in.target_pose"},
+        "arm_id": 0
+      }
+    },
+    "arrived": {"type": "noop"}
+  },
+  "edges": [
+    ["START", "bring_to_pose"],
+    ["bring_to_pose", "arrived"],
+    ["arrived", "END"]
+  ],
+  "outputs": {
+    "ee_pose_after": {"$ref": "bring_to_pose.ee_pose_after"}
+  },
+  "exit": {"router_field": null, "success_values": ["arrived"]},
+  "on_error": "failed"
+}

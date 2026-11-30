@@ -1,0 +1,23 @@
+{
+  "skill": "lfo-move-dy",
+  "inputs": {"dy_m": "float"},
+  "nodes": {
+    "move_dy": {
+      "type": "script",
+      "script": "scripts/move_dy.py",
+      "inputs": {"dy_m": {"$ref": "in.dy_m"}}
+    },
+    "arrived": {"type": "noop"}
+  },
+  "edges": [
+    ["START", "move_dy"],
+    ["move_dy", "arrived"],
+    ["arrived", "END"]
+  ],
+  "outputs": {
+    "base_pose_after": {"$ref": "move_dy.base_pose_after"},
+    "moved_dy_m": {"$ref": "move_dy.moved_dy_m"}
+  },
+  "exit": {"router_field": null, "success_values": ["arrived"]},
+  "on_error": "failed"
+}
