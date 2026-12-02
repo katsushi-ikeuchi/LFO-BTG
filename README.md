@@ -3,7 +3,7 @@
 Self-contained robotics research repository for **Learning-from-Observation (LfO) skill composition** with **Mobile Franka Panda + 20-DOF Robotis HX5-D20 Right Hand**, zero-oracle RGB-D perception, and deterministic GaP v3 DAG execution.
 
 ## Architecture Philosophy
-- **Offline Plane (Synthesis & Debugging)**: General coding agents read `lfo_skills/*/SKILL.md`, compose `workflow.json`, and debug with camera images and `dag_trace.json`.
+- **Offline Plane (Synthesis & Debugging)**: General coding agents (e.g., **Gemini / Antigravity**) read `lfo_skills/*/SKILL.md`, compose `workflow.json`, and debug with camera images and `dag_trace.json`.
 - **Online Plane (Deterministic Execution)**: Lightweight `gap` runtime executes validated `workflow.json` deterministically with **zero LLM calls at runtime**, explicit error recovery (`abort -> open_gripper / go_home`), and full per-node audit logs.
 
 ## Repository Layout
