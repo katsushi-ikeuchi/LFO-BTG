@@ -321,7 +321,7 @@ class TwoDeskMobilePegEnv(SingleArmEnv):
 
 
 def main() -> None:
-    out_dir = Path("/home/ikeuchi/LFO/examples/lfo_verify/two_desk_preview")
+    out_dir = Path(__file__).resolve().parent / "two_desk_preview"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     ctrl = load_controller_config(default_controller="OSC_POSE")

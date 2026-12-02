@@ -184,10 +184,10 @@ def _quat_xyzw_to_wxyz(q_xyzw: np.ndarray) -> list[float]:
 
 def main() -> None:
     np.random.seed(7)
-    out_dir = Path("/home/ikeuchi/LFO/examples/lfo_verify/grasp_wipe_return_demo")
+    out_dir = Path(__file__).resolve().parent / "grasp_wipe_return_demo"
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    skills_root = Path("/home/ikeuchi/LFO/lfo_skills/skills")
+    skills_root = Path(__file__).resolve().parents[2] / "lfo_skills" / "skills"
     pick_mod = _load_script(skills_root / "lfo-pick-pc-nc/scripts/pick_detach.py")
     bring_mod = _load_script(skills_root / "lfo-bring-nc-nc/scripts/bring_to_pose.py")
     place_mod = _load_script(skills_root / "lfo-place-nc-pc/scripts/place_until_contact.py")

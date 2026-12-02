@@ -316,7 +316,7 @@ def run(
     tip_xyz = np.array([hx, hy, box_top_z + 0.035], dtype=np.float64)
     box_cx, box_cy = hx, hy
 
-    snap_dir = Path("/home/ikeuchi/LFO/outputs/hx5_pose_check")
+    snap_dir = Path(__file__).resolve().parents[4] / "outputs" / "hx5_pose_check"
     snap_dir.mkdir(parents=True, exist_ok=True)
 
     def _save_cam_pair(obs_in: dict[str, Any], prefix: str) -> None:

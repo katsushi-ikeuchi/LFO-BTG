@@ -315,7 +315,7 @@ class TwoDeskMobileHX5GaPConnector:
     def _close_gripper(self, settle_steps: int = 45, arm_id: int = 0) -> dict[str, float]:
         """Direct close tool also invokes the trained size_cal2.py SAC actor."""
         del arm_id
-        sys.path.insert(0, str(Path("/home/ikeuchi/LFO/lfo_skills/skills/lfo-grasp-hx5/scripts")))
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lfo_skills" / "skills" / "lfo-grasp-hx5" / "scripts"))
         from grasp_size_cal2 import _get_actor  # noqa: E402
 
         actor = _get_actor()

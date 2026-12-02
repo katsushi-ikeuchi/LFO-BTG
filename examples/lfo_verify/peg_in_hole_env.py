@@ -165,7 +165,7 @@ class SquarePegInHoleEnv(SingleArmEnv):
 
 
 def main() -> None:
-    out_dir = Path("/home/ikeuchi/LFO/examples/lfo_verify/peg_in_hole_env_preview")
+    out_dir = Path(__file__).resolve().parent / "peg_in_hole_env_preview"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     ctrl = load_controller_config(default_controller="OSC_POSE")

@@ -27,7 +27,7 @@ LFO/
 
 ### 1. Validate all 14 LfO skills and workflow graph
 ```bash
-cd /home/ikeuchi/LFO
+cd LFO-BTG
 GAP_SKILLS_PATH=$PWD/lfo_skills .venv/bin/gap skills check
 GAP_SKILLS_PATH=$PWD/lfo_skills .venv/bin/gap run --validate-only examples/lfo_verify/graph_two_desk_hx5_peg_in_hole
 ```
