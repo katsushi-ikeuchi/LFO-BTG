@@ -1,4 +1,4 @@
-"""Mobile Franka Panda environment (omnidirectional X/Y + elevating Z + Yaw platform).
+"""Bellevue — Mobile Franka Panda + Parallel Gripper environment (omnidirectional X/Y + elevating Z + Yaw platform).
 
 Mounts Franka Panda (with its pedestal) on a controllable mobile base platform
 whose pose ``(x, y, z, yaw_deg)`` can be commanded smoothly via:
@@ -87,3 +87,7 @@ class MobileFrankaEnv(SquarePegInHoleEnv):
                 "rotation": {"w": float(q_wxyz[0]), "x": float(q_wxyz[1]), "y": float(q_wxyz[2]), "z": float(q_wxyz[3])},
             },
         }
+
+
+# Named robot alias
+BellevueEnv = MobileFrankaEnv

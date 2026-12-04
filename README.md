@@ -2,6 +2,12 @@
 
 Self-contained robotics research repository for **Learning-from-Observation (LfO) skill composition** with **Mobile Franka Panda + 20-DOF Robotis HX5-D20 Right Hand**, zero-oracle RGB-D perception, and deterministic GaP v3 DAG execution.
 
+## Robots
+| Robot Name | Embodiment | Environments |
+|---|---|---|
+| **Bellevue** | Single-arm Franka Panda + Parallel Gripper on mobile base | `examples/lfo_verify/mobile_franka_env.py` (`BellevueEnv`), `examples/lfo_verify/two_desk_mobile_env.py` (`BellevueTwoDeskEnv`) |
+| **Redmond** | Dual-arm Kawada NEXTAGE upper body + SEED-Noid 4-wheel lifter + mirrored L/R 20-DOF Robotis HX5-D20 hands | `examples/lfo_verify/nextage_seednoid_env.py`, `examples/lfo_verify/redmond_tshirt_env.py` |
+
 ## Architecture Philosophy
 - **Offline Plane (Synthesis & Debugging)**: General coding agents (e.g., **Gemini / Antigravity**) read `lfo_skills/*/SKILL.md`, compose `workflow.json`, and debug with camera images and `dag_trace.json`.
 - **Online Plane (Deterministic Execution)**: Lightweight `gap` runtime executes validated `workflow.json` deterministically with **zero LLM calls at runtime**, explicit error recovery (`abort -> open_gripper / go_home`), and full per-node audit logs.

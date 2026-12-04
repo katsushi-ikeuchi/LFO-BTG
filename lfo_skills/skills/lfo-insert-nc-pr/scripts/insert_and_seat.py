@@ -64,6 +64,13 @@ def run(
     min_seat_depth_m: float = 0.0,
     search_radius_m: float = 0.005,
     control_dt: float = 0.02,
+    spiral_pitch_m: float = 0.0007,
+    probe_target_depth_m: float = 0.012,
+    probe_step_m: float = 0.0010,
+    probe_max_steps: int = 18,
+    hover_z_offset_m: float = -0.004,
+    anchor_depth_to_actual: bool = False,
+    use_base_dz: bool = False,
 ) -> Output:
     """Align above ``hole_pose`` (B9), search entry if needed, then insert compliantly (B3 + A2)."""
     s_hat = np.asarray(insert_dir if insert_dir is not None else [0.0, 0.0, -1.0], dtype=float)
@@ -83,6 +90,7 @@ def run(
     # Phase 2: AfterTransition (B3 + A2) — peck-spiral entry search + compliant insertion
     command = np.asarray(ctx.tool("robot.get_tcp_pose", arm_id=int(arm_id), origin_link_name="world"), dtype=float)
     entry_center = entry[:3].copy()
+    depth_ref = (command[:3] + s_hat * float(approach_clearance_m)) if anchor_depth_to_actual else entry_center
     baseline = np.asarray(ctx.tool("robot.get_tcp_force", arm_id=int(arm_id), origin_link_name="world"), dtype=float)
 
     step_m = float(speed_m_s) * float(control_dt)
@@ -92,24 +100,23 @@ def run(
     # Phase 2a: If min_seat_depth_m > 0, find the hole mouth cleanly via low-force
     # hover-shift-probe spiral (zero rim-drag friction -> peg never slips in jaws).
     if not in_hole:
-        # Build spiral candidates (0,0) then rings with 0.6 mm spacing up to search_radius_m
-        pitch = 0.0007
+        pitch = float(spiral_pitch_m)
         candidates: list[tuple[float, float]] = [(0.0, 0.0)]
         r_ring = pitch
         while r_ring <= float(search_radius_m) + 1e-6:
-            n_pts = max(8, int(round(2.0 * np.pi * r_ring / pitch)))
+            n_pts = max(6, int(round(2.0 * np.pi * r_ring / pitch)))
             for k in range(n_pts):
                 ang = 2.0 * np.pi * k / n_pts
                 candidates.append((r_ring * np.cos(ang), r_ring * np.sin(ang)))
             r_ring += pitch
 
-        hover_z_off = -0.004  # 4 mm above entry plane (along -s_hat)
-        probe_target_depth = 0.012  # 12 mm into hole confirms genuine entry
-        for dt, du in candidates:
+        hover_z_off = float(hover_z_offset_m)
+        probe_target_depth = float(probe_target_depth_m)
+        for c_idx, (dt, du) in enumerate(candidates):
             lat = t_hat * dt + u_hat * du
             hover_pose = entry.copy()
             hover_pose[:3] = entry_center + s_hat * hover_z_off + lat
-            for _ in range(8):
+            for _ in range(14):
                 ctx.tool("robot.servol", pose=hover_pose.tolist(), arm_id=int(arm_id), origin_link_name="world")
                 cur = np.asarray(ctx.tool("robot.get_tcp_pose", arm_id=int(arm_id), origin_link_name="world"), dtype=float)
                 if float(np.linalg.norm(cur[:3] - hover_pose[:3])) < 0.0008:
@@ -118,66 +125,83 @@ def run(
             # Gentle axial probe down to probe_target_depth
             probe_pose = hover_pose.copy()
             hit_rim = False
-            for _ in range(18):
-                probe_pose[:3] += s_hat * 0.0010
-                ctx.tool("robot.servol", pose=probe_pose.tolist(), arm_id=int(arm_id), origin_link_name="world")
+            max_d = 0.0
+            probed_dz = 0.0
+            for _ in range(int(probe_max_steps)):
+                if use_base_dz:
+                    ctx.tool("base.move_delta", dx=0.0, dy=0.0, dz=-float(probe_step_m), dtheta_deg=0.0, arm_id=int(arm_id))
+                    probed_dz += float(probe_step_m)
+                else:
+                    probe_pose[:3] += s_hat * float(probe_step_m)
+                    ctx.tool("robot.servol", pose=probe_pose.tolist(), arm_id=int(arm_id), origin_link_name="world")
                 cur = np.asarray(ctx.tool("robot.get_tcp_pose", arm_id=int(arm_id), origin_link_name="world"), dtype=float)
-                cur_depth = float(np.dot(cur[:3] - entry_center, s_hat))
+                cur_depth = float(np.dot(cur[:3] - depth_ref, s_hat))
+                max_d = max(max_d, cur_depth)
                 wrench = np.asarray(ctx.tool("robot.get_tcp_force", arm_id=int(arm_id), origin_link_name="world"), dtype=float)
                 f_s = float(-np.dot(wrench[:3] - baseline[:3], s_hat))
                 if cur_depth >= probe_target_depth:
                     in_hole = True
-                    command = cur.copy()
+                    command = hover_pose.copy()
+                    command[:3] = hover_pose[:3] + s_hat * cur_depth
                     break
                 if f_s > float(seat_force_threshold_n):
                     hit_rim = True
                     break
+            print(f"[lfo-insert-nc-pr] probe {c_idx:2d} off=({dt*1000:+.2f},{du*1000:+.2f}) mm -> depth={max_d*1000:.1f} mm hit_rim={hit_rim}")
             if in_hole:
                 break
-            if hit_rim:
-                # Lift straight back to hover height before next lateral shift
-                for _ in range(5):
+            # Always lift straight back to hover height before next lateral shift (prevents rim drag/tilt)
+            if use_base_dz and probed_dz > 0.0:
+                ctx.tool("base.move_delta", dx=0.0, dy=0.0, dz=probed_dz, dtheta_deg=0.0, arm_id=int(arm_id))
+            else:
+                for _ in range(8):
                     ctx.tool("robot.servol", pose=hover_pose.tolist(), arm_id=int(arm_id), origin_link_name="world")
 
     # Phase 2b: Compliant axial insertion & A2 bottoming-out seating (B3 + A2)
     if in_hole:
-        max_steps = max(120, int(round(float(max_depth_m) / max(step_m, 1e-6))) * 3)
-        for _ in range(max_steps):
-            actual_now = np.asarray(ctx.tool("robot.get_tcp_pose", arm_id=int(arm_id), origin_link_name="world"), dtype=float)
-            cur_depth = float(np.dot(actual_now[:3] - entry_center, s_hat))
+        actual_now = np.asarray(ctx.tool("robot.get_tcp_pose", arm_id=int(arm_id), origin_link_name="world"), dtype=float)
+        if float(np.dot(actual_now[:3] - depth_ref, s_hat)) >= float(max_depth_m):
+            route = "seated"
+        else:
+            max_steps = max(120, int(round(float(max_depth_m) / max(step_m, 1e-6))) * 3)
+            for _ in range(max_steps):
+                actual_now = np.asarray(ctx.tool("robot.get_tcp_pose", arm_id=int(arm_id), origin_link_name="world"), dtype=float)
+                cur_depth = float(np.dot(actual_now[:3] - depth_ref, s_hat))
 
-            wrench = np.asarray(ctx.tool("robot.get_tcp_force", arm_id=int(arm_id), origin_link_name="world"), dtype=float)
-            delta_f = wrench[:3] - baseline[:3]
-            f_s = float(-np.dot(delta_f, s_hat))
-            f_t = float(np.dot(delta_f, t_hat))
-            f_u = float(np.dot(delta_f, u_hat))
+                wrench = np.asarray(ctx.tool("robot.get_tcp_force", arm_id=int(arm_id), origin_link_name="world"), dtype=float)
+                delta_f = wrench[:3] - baseline[:3]
+                f_s = float(-np.dot(delta_f, s_hat))
+                f_t = float(np.dot(delta_f, t_hat))
+                f_u = float(np.dot(delta_f, u_hat))
 
-            if float(np.linalg.norm(delta_f)) > float(force_limit_n):
-                route = "jammed"
-                break
-            if f_s > float(seat_force_threshold_n) and cur_depth >= float(min_seat_depth_m):
-                route = "seated"
-                break
+                if float(np.linalg.norm(delta_f)) > float(force_limit_n):
+                    route = "jammed"
+                    break
+                if f_s > float(seat_force_threshold_n) and cur_depth >= float(min_seat_depth_m):
+                    route = "seated"
+                    break
 
-            # B3: adjust() along orthogonal T, U axes to relieve lateral contact force
-            adj = np.zeros(3, dtype=float)
-            if abs(f_t) > float(lateral_force_threshold_n):
-                adj += t_hat * float(np.clip(f_t * compliance_gain_m_per_n, -0.0010, 0.0010))
-            if abs(f_u) > float(lateral_force_threshold_n):
-                adj += u_hat * float(np.clip(f_u * compliance_gain_m_per_n, -0.0010, 0.0010))
-            command[:3] += s_hat * step_m + adj
-
-            res = ctx.tool("robot.servol", pose=command.tolist(), arm_id=int(arm_id), origin_link_name="world")
-            if isinstance(res, dict) and res.get("status") in ("cancelled", "unreachable", "timeout"):
-                route = "failed"
-                break
-            if cur_depth >= float(max_depth_m):
-                route = "seated"
-                break
+                # B3: adjust() along orthogonal T, U axes to relieve lateral contact force
+                adj = np.zeros(3, dtype=float)
+                if abs(f_t) > float(lateral_force_threshold_n):
+                    adj += t_hat * float(np.clip(f_t * compliance_gain_m_per_n, -0.0010, 0.0010))
+                if abs(f_u) > float(lateral_force_threshold_n):
+                    adj += u_hat * float(np.clip(f_u * compliance_gain_m_per_n, -0.0010, 0.0010))
+                if use_base_dz:
+                    res = ctx.tool("base.move_delta", dx=0.0, dy=0.0, dz=-step_m, dtheta_deg=0.0, arm_id=int(arm_id))
+                else:
+                    command[:3] += s_hat * step_m + adj
+                    res = ctx.tool("robot.servol", pose=command.tolist(), arm_id=int(arm_id), origin_link_name="world")
+                if isinstance(res, dict) and res.get("status") in ("cancelled", "unreachable", "timeout"):
+                    route = "failed"
+                    break
+                if cur_depth >= float(max_depth_m):
+                    route = "seated"
+                    break
 
     ctx.tool("robot.stop_arm", arm_id=int(arm_id))
     actual = np.asarray(ctx.tool("robot.get_tcp_pose", arm_id=int(arm_id), origin_link_name="world"), dtype=float)
-    depth = float(np.dot(actual[:3] - entry_center, s_hat))
+    depth = float(np.dot(actual[:3] - depth_ref, s_hat))
     return {
         "route": route,
         "seated_pose": _pose_list_to_se3(actual.tolist()),

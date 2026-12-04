@@ -88,13 +88,20 @@ def run(
     object_half_size: list[float] | None = None,
     max_steps: int = 45,
     effort_threshold: float = 0.45,
+    arm_id: int = 0,
+    finger_limit_rad: float = 0.82,
+    effort_stop_threshold: float = 16.0,
+    min_effort_n: float = 0.0,
+    finger_joint_ratios: list[float] | None = None,
+    thumb_joint_ratios: list[float] | None = None,
 ) -> Output:
-    """Close the Robotis HX5-D20 hand using the trained ``size_cal2.py`` SAC policy."""
+    """Close the Robotis HX5-D20 hand on ``arm_id`` using the trained ``size_cal2.py`` SAC policy."""
     obj_pos = np.asarray(target_object_pos if target_object_pos is not None else [0.0, -0.5, 0.515], dtype=np.float32)[:3]
     half_size = list(object_half_size if object_half_size is not None else [0.015, 0.015, 0.060])[:3]
     actor = _get_actor()
+    akw = {"arm_id": int(arm_id)} if int(arm_id) != 0 else {}
 
-    state: dict[str, Any] = ctx.tool("robot.get_hand_state")
+    state: dict[str, Any] = ctx.tool("robot.get_hand_state", **akw)
     cur_q = np.asarray(state["finger_qpos"], dtype=np.float64).copy()
     if len(cur_q) != 20:
         cur_q = _preshape_q(half_size)
@@ -106,7 +113,7 @@ def run(
 
     for step_idx in range(1, int(max_steps) + 1):
         steps_done = step_idx
-        state = ctx.tool("robot.get_hand_state")
+        state = ctx.tool("robot.get_hand_state", **akw)
         arm_q = np.asarray(state["arm_qpos"], dtype=np.float32)
         finger_q = np.asarray(state["finger_qpos"], dtype=np.float32)
         finger_eff = np.asarray(state["finger_efforts"], dtype=np.float32)
@@ -137,29 +144,38 @@ def run(
         delta_thumb = a_thumb * 0.02
         delta_finger = a_finger * 0.03
 
+        f_lim = float(finger_limit_rad)
+        fr = finger_joint_ratios if finger_joint_ratios is not None else [1.0, 1.0, 1.0]
+        tr = thumb_joint_ratios if thumb_joint_ratios is not None else [1.0, 1.0]
         for i in range(5):
             idx = i * 4
             if i == 0:
-                cur_q[idx + 2] = float(np.clip(cur_q[idx + 2] + delta_thumb, -0.2, 0.82))
-                cur_q[idx + 3] = float(np.clip(cur_q[idx + 3] + delta_thumb, -0.2, 0.82))
+                t_ratio = min(1.0, abs(float(tr[1])) / max(1e-6, abs(float(tr[0]))))
+                dt0 = abs(delta_thumb) * abs(float(tr[0])) if float(tr[0]) < 0.0 else delta_thumb * float(tr[0])
+                dt1 = abs(delta_thumb) * abs(float(tr[1])) if float(tr[1]) < 0.0 else delta_thumb * float(tr[1])
+                cur_q[idx + 2] = float(np.clip(cur_q[idx + 2] + dt0, -0.2, f_lim))
+                cur_q[idx + 3] = float(np.clip(cur_q[idx + 3] + dt1, -0.2, f_lim * t_ratio))
             else:
-                cur_q[idx + 1] = float(np.clip(cur_q[idx + 1] + delta_finger, 0.0, 0.82))
-                cur_q[idx + 2] = float(np.clip(cur_q[idx + 2] + delta_finger, 0.0, 0.82))
-                cur_q[idx + 3] = float(np.clip(cur_q[idx + 3] + delta_finger, 0.0, 0.82))
+                f0 = max(1e-6, abs(float(fr[0])))
+                cur_q[idx + 1] = float(np.clip(cur_q[idx + 1] + delta_finger * float(fr[0]), 0.0, f_lim))
+                cur_q[idx + 2] = float(np.clip(cur_q[idx + 2] + delta_finger * float(fr[1]), 0.0, f_lim * min(1.0, abs(float(fr[1])) / f0)))
+                cur_q[idx + 3] = float(np.clip(cur_q[idx + 3] + delta_finger * float(fr[2]), 0.0, f_lim * min(1.0, abs(float(fr[2])) / f0)))
 
-        res = ctx.tool("robot.set_hand_qpos", finger_qpos=cur_q.tolist(), sub_steps=3)
+        res = ctx.tool("robot.set_hand_qpos", finger_qpos=cur_q.tolist(), sub_steps=3, **akw)
         total_effort = float(res.get("total_finger_effort", np.sum(np.abs(finger_eff))))
 
         # Exact size_cal2.py force-balance stability check (firm 5-finger hold for peg transport)
-        if total_effort > max(float(effort_threshold), 16.0) and step_idx >= 26:
+        if total_effort > max(float(effort_threshold), float(effort_stop_threshold)) and step_idx >= 26:
             stable_count += 1
         else:
             stable_count = 0
         if stable_count >= 5:
             break
 
+    route = "grasped" if total_effort >= float(min_effort_n) else "failed"
+    print(f"[lfo-grasp-hx5 SAC arm_id={int(arm_id)}] steps={steps_done} effort={total_effort:.2f} route={route}")
     return {
-        "route": "grasped",
+        "route": route,
         "grasp_steps": steps_done,
         "total_finger_effort": total_effort,
         "final_finger_q": [float(v) for v in cur_q],

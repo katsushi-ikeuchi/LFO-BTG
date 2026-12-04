@@ -67,7 +67,18 @@ def _get_current_pose_list(ctx: NodeContext, arm_id: int, ee_to_tcp_z: float = 0
     return [p[0] + dx, p[1] + dy, p[2] + dz, p[3], p[4], p[5], p[6]]
 
 
-def _move_linear(ctx: NodeContext, goal: list[float], arm_id: int, velocity: float) -> bool:
+def _move_linear(ctx: NodeContext, goal: list[float], arm_id: int, velocity: float, smooth_ori: bool = False) -> bool:
+    if smooth_ori and _has_tool(ctx, "robot.movel_smooth_ori"):
+        res = ctx.tool(
+            "robot.movel_smooth_ori",
+            pose=goal,
+            arm_id=int(arm_id),
+            velocity=float(velocity),
+            origin_link_name="world",
+        )
+        status = res.get("status") if isinstance(res, dict) else "completed"
+        return status not in ("cancelled", "stalled", "incomplete", "timeout", "unreachable")
+
     if _has_tool(ctx, "robot.movel"):
         res = ctx.tool(
             "robot.movel",
@@ -99,10 +110,11 @@ def run(
     target_pose: dict[str, Any],
     arm_id: int = 0,
     velocity: float = 0.08,
+    smooth_ori: bool = False,
 ) -> Output:
     """Move arm ``arm_id`` linearly in free space to ``target_pose``."""
     goal = _se3_to_pose_list(target_pose)
-    ok = _move_linear(ctx, goal, int(arm_id), float(velocity))
+    ok = _move_linear(ctx, goal, int(arm_id), float(velocity), smooth_ori=bool(smooth_ori))
     after = _get_current_pose_list(ctx, int(arm_id))
     if not ok:
         return {"route": "failed", "ee_pose_after": _pose_list_to_se3(after)}

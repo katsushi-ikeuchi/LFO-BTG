@@ -1,4 +1,4 @@
-"""MuJoCo / robosuite Two-Desk Mobile Franka Peg-in-Hole Environment.
+"""Bellevue — MuJoCo / robosuite Two-Desk Mobile Franka + Parallel Gripper Peg-in-Hole Environment.
 
 Scene layout (robot initially faces +X):
   - Right Desk (robot's right, y = -0.50 m): 50 cm x 50 cm, height 50 cm (top z = 0.50 m)
@@ -357,3 +357,7 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+# Named robot alias
+BellevueTwoDeskEnv = TwoDeskMobilePegEnv

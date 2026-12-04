@@ -13,11 +13,12 @@ class Output(TypedDict):
     moved_dy_m: float
 
 
-def run(ctx: NodeContext, dy_m: float = 0.0) -> Output:
-    """Move mobile platform by ``dy_m`` meters along Y."""
-    before = ctx.tool("base.get_pose")
-    res = ctx.tool("base.move_delta", dx=0.0, dy=float(dy_m), dz=0.0, dtheta_deg=0.0)
-    after = ctx.tool("base.get_pose")
+def run(ctx: NodeContext, dy_m: float = 0.0, arm_id: int = 0) -> Output:
+    """Move mobile platform ``arm_id`` by ``dy_m`` meters along Y."""
+    akw = {"arm_id": int(arm_id)} if int(arm_id) != 0 else {}
+    before = ctx.tool("base.get_pose", **akw)
+    res = ctx.tool("base.move_delta", dx=0.0, dy=float(dy_m), dz=0.0, dtheta_deg=0.0, **akw)
+    after = ctx.tool("base.get_pose", **akw)
     status = res.get("status") if isinstance(res, dict) else "completed"
     moved = float(after["y"]) - float(before["y"])
     if status in ("failed", "blocked", "cancelled", "unreachable"):

@@ -7,6 +7,7 @@ description: >
 gap:
   exit_conditions:
     grasped: Force-balanced multi-finger grasp achieved via size_cal2.py SAC policy.
+    not_grasped: Finger effort below min_effort_n threshold after SAC closing.
     failed: Hand state tool unavailable or execution error.
 ---
 

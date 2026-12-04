@@ -16,6 +16,11 @@ outputs/
 *.mp4
 *.avi
 *.mov
+*.png
+*.jpg
+**/.llm_cache/
+**/generated_*/
+**/graph_*/
 
 # Heavy third-party simulator assets (kept locally in third_party/robosuite/)
 third_party/robosuite/
