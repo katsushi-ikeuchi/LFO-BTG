@@ -1,0 +1,658 @@
+{
+  "version": 3,
+  "meta": {
+    "name": "gap_lfo_nextage_seednoid_handover_peg_in_hole",
+    "description": "Zero-oracle Wheeled Dual-Arm Humanoid (Kawada NEXTAGE upper body + SEED-Noid wheeled lifter + L/R HX5-D20 hands) cooperative bimanual handover & 1.0 mm vertical peg-in-hole reusing the exact same 10 canonical lfo_skills routines."
+  },
+  "nodes": {
+    "perceive_peg_right": {
+      "type": "script",
+      "script": "scripts/perceive_peg_right.py",
+      "inputs": {
+        "coarse_right_desk_xy": [0.0, -0.50],
+        "peg_length_m": 0.360,
+        "peg_width_m": 0.045,
+        "shoulder_half_y": 0.29
+      }
+    },
+    "base_approach_dx": {
+      "type": "subgraph",
+      "ref": "move_dx_sg",
+      "inputs": { "dx_m": { "$ref": "perceive_peg_right.r0_base_dx_m" }, "arm_id": 0 }
+    },
+    "base_approach_dy": {
+      "type": "subgraph",
+      "ref": "move_dy_sg",
+      "inputs": { "dy_m": { "$ref": "perceive_peg_right.r0_base_dy_m" }, "arm_id": 0 }
+    },
+    "base_approach_dz": {
+      "type": "subgraph",
+      "ref": "move_dz_sg",
+      "inputs": { "dz_m": { "$ref": "perceive_peg_right.r0_base_dz_m" }, "arm_id": 0 }
+    },
+    "r0_move_above": {
+      "type": "subgraph",
+      "ref": "bring_sg",
+      "inputs": { "target_pose": { "$ref": "perceive_peg_right.r0_above_peg" }, "arm_id": 0 }
+    },
+    "r0_move_grasp": {
+      "type": "subgraph",
+      "ref": "bring_sg",
+      "inputs": { "target_pose": { "$ref": "perceive_peg_right.r0_grasp_peg" }, "arm_id": 0 }
+    },
+    "r0_grasp_sac": {
+      "type": "subgraph",
+      "ref": "grasp_hx5_sg",
+      "inputs": {
+        "target_object_pos": { "$ref": "perceive_peg_right.perceived_peg_center" },
+        "object_half_size": { "$ref": "perceive_peg_right.peg_half_size" },
+        "arm_id": 0,
+        "max_steps": 36,
+        "effort_stop_threshold": 16.0,
+        "finger_limit_rad": 0.85,
+        "min_effort_n": 5.0,
+        "finger_joint_ratios": [1.0, 1.0, 1.0],
+        "thumb_joint_ratios": [1.0, 1.0, 0.0]
+      }
+    },
+    "r0_lift_peg": {
+      "type": "subgraph",
+      "ref": "bring_sg",
+      "inputs": { "target_pose": { "$ref": "perceive_peg_right.r0_lift_peg" }, "arm_id": 0 }
+    },
+    "base_approach_wall_back_dx": {
+      "type": "subgraph",
+      "ref": "move_dx_sg",
+      "inputs": { "dx_m": { "$ref": "perceive_wall.approach_extra_dx_m" }, "arm_id": 0 }
+    },
+    "base_yaw_approach": {
+      "type": "script",
+      "script": "scripts/move_base_yaw.py",
+      "inputs": {
+        "dyaw_deg": { "$ref": "perceive_wall.approach_yaw_deg" },
+        "dy_m": { "$ref": "perceive_wall.approach_extra_dy_m" },
+        "arm_id": 0
+      }
+    },
+    "base_yaw_handover": {
+      "type": "script",
+      "script": "scripts/move_base_yaw.py",
+      "inputs": {
+        "dyaw_deg": { "$ref": "perceive_wall.handover_unyaw_deg" },
+        "dy_m": { "$ref": "perceive_wall.handover_extra_dy_m" },
+        "arm_id": 0
+      }
+    },
+    "base_yaw_insert": {
+      "type": "script",
+      "script": "scripts/move_base_yaw.py",
+      "inputs": {
+        "dyaw_deg": { "$ref": "perceive_wall.insert_yaw_deg" },
+        "arm_id": 1
+      }
+    },
+    "base_handover_dx": {
+      "type": "subgraph",
+      "ref": "move_dx_sg",
+      "inputs": { "dx_m": { "$ref": "perceive_peg_right.handover_dx_m" }, "arm_id": 0 }
+    },
+    "base_handover_wall_dx": {
+      "type": "subgraph",
+      "ref": "move_dx_sg",
+      "inputs": { "dx_m": { "$ref": "perceive_wall.handover_extra_dx_m" }, "arm_id": 0 }
+    },
+    "base_handover_dz": {
+      "type": "subgraph",
+      "ref": "move_dz_sg",
+      "inputs": { "dz_m": { "$ref": "perceive_peg_right.handover_dz_m" }, "arm_id": 0 }
+    },
+    "base_handover_dy": {
+      "type": "subgraph",
+      "ref": "move_dy_sg",
+      "inputs": { "dy_m": { "$ref": "perceive_peg_right.handover_dy_m" }, "arm_id": 0 }
+    },
+    "compute_r0_handover_square": {
+      "type": "script",
+      "script": "scripts/compute_r0_handover_square.py",
+      "inputs": { "handover_unyaw_deg": { "$ref": "perceive_wall.handover_unyaw_deg" }, "arm_id": 0 }
+    },
+    "r0_square_for_handover": {
+      "type": "subgraph",
+      "ref": "bring_smooth_sg",
+      "inputs": { "target_pose": { "$ref": "compute_r0_handover_square.r0_handover_pose" }, "arm_id": 0 }
+    },
+    "compute_r1_handover_ready": {
+      "type": "script",
+      "script": "scripts/compute_r1_handover_ready.py",
+      "inputs": {
+        "r1_tuck_dx_m": { "$ref": "perceive_wall.r1_tuck_dx_m" },
+        "r1_tuck_dy_m": { "$ref": "perceive_wall.r1_tuck_dy_m" },
+        "r1_tuck_dz_m": { "$ref": "perceive_wall.r1_tuck_dz_m" },
+        "arm_id": 1
+      }
+    },
+    "r1_ready_for_handover": {
+      "type": "subgraph",
+      "ref": "bring_smooth_sg",
+      "inputs": { "target_pose": { "$ref": "compute_r1_handover_ready.r1_handover_ready_pose" }, "arm_id": 1 }
+    },
+    "bimanual_handover": {
+      "type": "subgraph",
+      "ref": "handover_hx5_sg",
+      "inputs": {
+        "giver_arm_id": 0,
+        "receiver_arm_id": 1,
+        "peg_half_size": { "$ref": "perceive_peg_right.peg_half_size" },
+        "peg_length_m": 0.360,
+        "receiver_wrist_camera": "gripper1_gripper_cam",
+        "fallback_camera": "head_cam",
+        "min_effort_n": 5.0
+      }
+    },
+    "perceive_wall": {
+      "type": "script",
+      "script": "scripts/perceive_wall.py",
+      "inputs": {}
+    },
+    "r1_tuck_above_wall": {
+      "type": "subgraph",
+      "ref": "bring_smooth_sg",
+      "inputs": { "target_pose": { "$ref": "perceive_wall.r1_wall_clear_pose" }, "arm_id": 1 }
+    },
+    "plan_wall_clearance": {
+      "type": "script",
+      "script": "scripts/plan_wall_clearance.py",
+      "inputs": {
+        "wall_top_z_m": { "$ref": "perceive_wall.wall_top_z_m" },
+        "wall_x_min_m": { "$ref": "perceive_wall.wall_x_min_m" },
+        "arm_id": 1,
+        "peg_length_m": 0.360,
+        "safety_margin_m": 0.120,
+        "default_lift_dz_m": 0.160,
+        "max_reachable_ee_z_m": 1.420
+      }
+    },
+    "base_detour_back_dx": {
+      "type": "subgraph",
+      "ref": "move_dx_sg",
+      "inputs": { "dx_m": { "$ref": "plan_wall_clearance.detour_dx_m" }, "arm_id": 1 }
+    },
+    "base_lift_dz": {
+      "type": "subgraph",
+      "ref": "move_dz_sg",
+      "inputs": { "dz_m": { "$ref": "plan_wall_clearance.wall_lift_dz_m" }, "arm_id": 1 }
+    },
+    "compute_vertical_pose": {
+      "type": "script",
+      "script": "scripts/compute_vertical_pose.py",
+      "inputs": { "arm_id": 1, "roll_x_deg": 90.0, "clear_head_dy_m": 0.34 }
+    },
+    "r1_reorient_vert": {
+      "type": "subgraph",
+      "ref": "bring_smooth_sg",
+      "inputs": { "target_pose": { "$ref": "compute_vertical_pose.r1_vertical_pose" }, "arm_id": 1 }
+    },
+    "r1_lock_grip": {
+      "type": "subgraph",
+      "ref": "grasp_hx5_sg",
+      "inputs": {
+        "target_object_pos": { "$ref": "bimanual_handover.grasp_point" },
+        "object_half_size": { "$ref": "perceive_peg_right.peg_half_size" },
+        "arm_id": 1,
+        "max_steps": 14,
+        "effort_stop_threshold": 60.0,
+        "finger_limit_rad": 0.92,
+        "min_effort_n": 5.0,
+        "finger_joint_ratios": [0.55, 0.40, 0.33],
+        "thumb_joint_ratios": [-0.70, -0.60, 0.0]
+      }
+    },
+    "compute_r0_tuck_for_transit": {
+      "type": "script",
+      "script": "scripts/compute_r0_tuck_for_transit.py",
+      "inputs": { "insert_yaw_deg": { "$ref": "perceive_wall.insert_yaw_deg" }, "arm_id": 0 }
+    },
+    "r0_tuck_for_transit": {
+      "type": "subgraph",
+      "ref": "bring_smooth_sg",
+      "inputs": { "target_pose": { "$ref": "compute_r0_tuck_for_transit.r0_tuck_pose" }, "arm_id": 0 }
+    },
+    "base_detour_slide_dy": {
+      "type": "subgraph",
+      "ref": "move_dy_sg",
+      "inputs": { "dy_m": { "$ref": "perceive_wall.detour_pre_perceive_dy_m" }, "arm_id": 1 }
+    },
+    "perceive_hole_left": {
+      "type": "script",
+      "script": "scripts/perceive_hole_left.py",
+      "inputs": {
+        "coarse_left_desk_xy": [-0.07, 0.58],
+        "peg_length_m": 0.360,
+        "arm_id": 1,
+        "wall_top_z_m": { "$ref": "perceive_wall.wall_top_z_m" },
+        "wall_y_max_m": { "$ref": "perceive_wall.wall_y_max_m" },
+        "insert_yaw_deg": { "$ref": "perceive_wall.insert_yaw_deg" }
+      }
+    },
+    "compute_post_yaw_transit": {
+      "type": "script",
+      "script": "scripts/compute_post_yaw_transit.py",
+      "inputs": {
+        "perceived_hole_top": { "$ref": "perceive_hole_left.perceived_hole_top" },
+        "peg_length_m": 0.360,
+        "arm_id": 1
+      }
+    },
+    "base_transit_dx": {
+      "type": "subgraph",
+      "ref": "move_dx_sg",
+      "inputs": { "dx_m": { "$ref": "compute_post_yaw_transit.r1_transit_dx_m" }, "arm_id": 1 }
+    },
+    "base_transit_dy": {
+      "type": "subgraph",
+      "ref": "move_dy_sg",
+      "inputs": { "dy_m": { "$ref": "compute_post_yaw_transit.r1_transit_dy_m" }, "arm_id": 1 }
+    },
+    "base_transit_dz": {
+      "type": "subgraph",
+      "ref": "move_dz_sg",
+      "inputs": { "dz_m": { "$ref": "compute_post_yaw_transit.r1_transit_dz_m" }, "arm_id": 1 }
+    },
+    "r1_align_above_x": {
+      "type": "subgraph",
+      "ref": "bring_sg",
+      "inputs": { "target_pose": { "$ref": "compute_post_yaw_transit.r1_above_hole_pose" }, "arm_id": 1 }
+    },
+    "r0_aim_side_cam": {
+      "type": "subgraph",
+      "ref": "bring_smooth_sg",
+      "inputs": { "target_pose": { "$ref": "perceive_hole_left.r0_side_cam_pose" }, "arm_id": 0 }
+    },
+    "r1_align_peg": {
+      "type": "subgraph",
+      "ref": "align_peg_sg",
+      "inputs": {
+        "perceived_hole_top": { "$ref": "perceive_hole_left.perceived_hole_top" },
+        "peg_half_size": { "$ref": "perceive_peg_right.peg_half_size" },
+        "arm_id": 1
+      }
+    },
+    "r1_insert_peg": {
+      "type": "subgraph",
+      "ref": "insert_peg_sg",
+      "inputs": {
+        "hole_pose": { "$ref": "r1_align_peg.hole_entry_pose" },
+        "arm_id": 1
+      }
+    },
+    "r1_open_final": {
+      "type": "tool",
+      "tool": "robot.open_gripper",
+      "inputs": { "settle_steps": 30, "arm_id": 1 }
+    },
+    "r1_retract_final": {
+      "type": "subgraph",
+      "ref": "pick_sg",
+      "inputs": {
+        "ee_pose_at_grasp": { "$ref": "r1_insert_peg.seated_pose" },
+        "lift_distance_m": 0.16,
+        "arm_id": 1
+      }
+    },
+    "done": { "type": "end", "status": "success" },
+    "abort": {
+      "type": "end",
+      "status": "failure",
+      "recovery": [
+        { "tool": "robot.stop_arm", "inputs": { "arm_id": 0 } },
+        { "tool": "robot.stop_arm", "inputs": { "arm_id": 1 } }
+      ]
+    }
+  },
+  "edges": [
+    ["START", "perceive_peg_right"],
+    ["perceive_peg_right", "perceive_wall"],
+    ["perceive_wall", "r1_tuck_above_wall"],
+    ["compute_r1_handover_ready", "r1_ready_for_handover"],
+    ["compute_vertical_pose", "r1_reorient_vert"],
+    ["perceive_hole_left", "base_yaw_insert"],
+    ["compute_post_yaw_transit", "base_transit_dy"],
+    ["r1_open_final", "r1_retract_final"]
+  ],
+  "conditional_edges": {
+    "r1_tuck_above_wall": { "router_field": "exit", "mapping": { "arrived": "base_approach_wall_back_dx", "failed": "abort" } },
+    "base_approach_wall_back_dx": { "router_field": "exit", "mapping": { "arrived": "base_approach_dy", "failed": "abort" } },
+    "base_approach_dy": { "router_field": "exit", "mapping": { "arrived": "base_yaw_approach", "failed": "abort" } },
+    "base_yaw_approach": { "router_field": "route", "mapping": { "arrived": "base_approach_dx" } },
+    "base_approach_dx": { "router_field": "exit", "mapping": { "arrived": "base_approach_dz", "failed": "abort" } },
+    "base_approach_dz": { "router_field": "exit", "mapping": { "arrived": "r0_move_above", "failed": "abort" } },
+    "r0_move_above":    { "router_field": "exit", "mapping": { "arrived": "r0_move_grasp", "failed": "abort" } },
+    "r0_move_grasp":    { "router_field": "exit", "mapping": { "arrived": "r0_grasp_sac", "failed": "abort" } },
+    "r0_grasp_sac":     { "router_field": "exit", "mapping": { "grasped": "r0_lift_peg", "not_grasped": "abort", "failed": "abort" } },
+    "r0_lift_peg":      { "router_field": "exit", "mapping": { "arrived": "base_handover_dx", "failed": "abort" } },
+    "base_handover_dx": { "router_field": "exit", "mapping": { "arrived": "base_handover_wall_dx", "failed": "abort" } },
+    "base_handover_wall_dx": { "router_field": "exit", "mapping": { "arrived": "base_yaw_handover", "failed": "abort" } },
+    "base_yaw_handover": { "router_field": "route", "mapping": { "arrived": "base_handover_dz" } },
+    "base_handover_dz": { "router_field": "exit", "mapping": { "arrived": "base_handover_dy", "failed": "abort" } },
+    "base_handover_dy": { "router_field": "exit", "mapping": { "arrived": "compute_r0_handover_square", "failed": "abort" } },
+    "compute_r0_handover_square": { "router_field": "route", "mapping": { "square": "r0_square_for_handover", "skip": "compute_r1_handover_ready" } },
+    "r0_square_for_handover": { "router_field": "exit", "mapping": { "arrived": "compute_r1_handover_ready", "failed": "abort" } },
+    "r1_ready_for_handover": { "router_field": "exit", "mapping": { "arrived": "bimanual_handover", "failed": "abort" } },
+    "bimanual_handover": {
+      "router_field": "exit",
+      "mapping": {
+        "handed_over": "plan_wall_clearance",
+        "not_detected": "abort",
+        "not_grasped": "abort",
+        "failed": "abort"
+      }
+    },
+    "plan_wall_clearance": {
+      "router_field": "route",
+      "mapping": {
+        "clear_over": "base_lift_dz",
+        "detour_x": "base_detour_back_dx"
+      }
+    },
+    "base_detour_back_dx": { "router_field": "exit", "mapping": { "arrived": "base_lift_dz", "failed": "abort" } },
+    "base_lift_dz":     { "router_field": "exit", "mapping": { "arrived": "compute_vertical_pose", "failed": "abort" } },
+    "r1_reorient_vert": { "router_field": "exit", "mapping": { "arrived": "r1_lock_grip", "failed": "abort" } },
+    "r1_lock_grip":     { "router_field": "exit", "mapping": { "grasped": "base_detour_slide_dy", "not_grasped": "abort", "failed": "abort" } },
+    "base_detour_slide_dy": { "router_field": "exit", "mapping": { "arrived": "compute_r0_tuck_for_transit", "failed": "abort" } },
+    "compute_r0_tuck_for_transit": { "router_field": "route", "mapping": { "tuck": "r0_tuck_for_transit", "skip": "perceive_hole_left" } },
+    "r0_tuck_for_transit": { "router_field": "exit", "mapping": { "arrived": "perceive_hole_left", "failed": "abort" } },
+    "base_yaw_insert":  { "router_field": "route", "mapping": { "arrived": "compute_post_yaw_transit" } },
+    "base_transit_dy":  { "router_field": "exit", "mapping": { "arrived": "base_transit_dx", "failed": "abort" } },
+    "base_transit_dx":  { "router_field": "exit", "mapping": { "arrived": "base_transit_dz", "failed": "abort" } },
+    "base_transit_dz":  { "router_field": "exit", "mapping": { "arrived": "r1_align_above_x", "failed": "abort" } },
+    "r1_align_above_x": { "router_field": "exit", "mapping": { "arrived": "r0_aim_side_cam", "failed": "abort" } },
+    "r0_aim_side_cam":  { "router_field": "exit", "mapping": { "arrived": "r1_align_peg", "failed": "abort" } },
+    "r1_align_peg":     { "router_field": "exit", "mapping": { "aligned": "r1_insert_peg", "failed": "abort" } },
+    "r1_insert_peg":    { "router_field": "exit", "mapping": { "seated": "r1_open_final", "jammed": "abort", "failed": "abort" } },
+    "r1_retract_final": { "router_field": "exit", "mapping": { "detached": "done", "failed": "abort" } }
+  },
+  "subgraphs": {
+    "move_dx_sg": {
+      "skill": "lfo-move-dx",
+      "inputs": { "dx_m": "float", "arm_id": "int" },
+      "outputs": { "moved_dx_m": { "$ref": "move_dx.moved_dx_m" } },
+      "nodes": {
+        "move_dx": { "type": "script", "script": "scripts/lfo/move_dx.py", "inputs": { "dx_m": { "$ref": "in.dx_m" }, "arm_id": { "$ref": "in.arm_id" } } },
+        "arrived": { "type": "noop" }
+      },
+      "edges": [["START", "move_dx"], ["move_dx", "arrived"], ["arrived", "END"]],
+      "conditional_edges": {},
+      "exit": { "router_field": null, "success_values": ["arrived"] },
+      "on_error": "failed"
+    },
+    "move_dy_sg": {
+      "skill": "lfo-move-dy",
+      "inputs": { "dy_m": "float", "arm_id": "int" },
+      "outputs": { "moved_dy_m": { "$ref": "move_dy.moved_dy_m" } },
+      "nodes": {
+        "move_dy": { "type": "script", "script": "scripts/lfo/move_dy.py", "inputs": { "dy_m": { "$ref": "in.dy_m" }, "arm_id": { "$ref": "in.arm_id" } } },
+        "arrived": { "type": "noop" }
+      },
+      "edges": [["START", "move_dy"], ["move_dy", "arrived"], ["arrived", "END"]],
+      "conditional_edges": {},
+      "exit": { "router_field": null, "success_values": ["arrived"] },
+      "on_error": "failed"
+    },
+    "move_dz_sg": {
+      "skill": "lfo-move-dz",
+      "inputs": { "dz_m": "float", "arm_id": "int" },
+      "outputs": { "moved_dz_m": { "$ref": "move_dz.moved_dz_m" } },
+      "nodes": {
+        "move_dz": { "type": "script", "script": "scripts/lfo/move_dz.py", "inputs": { "dz_m": { "$ref": "in.dz_m" }, "arm_id": { "$ref": "in.arm_id" } } },
+        "arrived": { "type": "noop" }
+      },
+      "edges": [["START", "move_dz"], ["move_dz", "arrived"], ["arrived", "END"]],
+      "conditional_edges": {},
+      "exit": { "router_field": null, "success_values": ["arrived"] },
+      "on_error": "failed"
+    },
+    "bring_sg": {
+      "skill": "lfo-bring-nc-nc",
+      "inputs": { "target_pose": "Se3Pose", "arm_id": "int" },
+      "outputs": { "ee_pose_after": { "$ref": "bring_to_pose.ee_pose_after" } },
+      "nodes": {
+        "bring_to_pose": {
+          "type": "script",
+          "script": "scripts/lfo/bring_to_pose.py",
+          "inputs": { "target_pose": { "$ref": "in.target_pose" }, "arm_id": { "$ref": "in.arm_id" }, "smooth_ori": false }
+        },
+        "arrived": { "type": "noop" }
+      },
+      "edges": [["START", "bring_to_pose"], ["bring_to_pose", "arrived"], ["arrived", "END"]],
+      "conditional_edges": {},
+      "exit": { "router_field": null, "success_values": ["arrived"] },
+      "on_error": "failed"
+    },
+    "bring_smooth_sg": {
+      "skill": "lfo-bring-nc-nc",
+      "inputs": { "target_pose": "Se3Pose", "arm_id": "int" },
+      "outputs": { "ee_pose_after": { "$ref": "bring_to_pose.ee_pose_after" } },
+      "nodes": {
+        "bring_to_pose": {
+          "type": "script",
+          "script": "scripts/lfo/bring_to_pose.py",
+          "inputs": { "target_pose": { "$ref": "in.target_pose" }, "arm_id": { "$ref": "in.arm_id" }, "smooth_ori": true }
+        },
+        "arrived": { "type": "noop" }
+      },
+      "edges": [["START", "bring_to_pose"], ["bring_to_pose", "arrived"], ["arrived", "END"]],
+      "conditional_edges": {},
+      "exit": { "router_field": null, "success_values": ["arrived"] },
+      "on_error": "failed"
+    },
+    "pick_sg": {
+      "skill": "lfo-pick-pc-nc",
+      "inputs": { "ee_pose_at_grasp": "Se3Pose", "lift_distance_m": "float", "arm_id": "int" },
+      "outputs": { "ee_pose_after": { "$ref": "pick_detach.ee_pose_after" } },
+      "nodes": {
+        "pick_detach": {
+          "type": "script",
+          "script": "scripts/lfo/pick_detach.py",
+          "inputs": {
+            "ee_pose_at_grasp": { "$ref": "in.ee_pose_at_grasp" },
+            "arm_id": { "$ref": "in.arm_id" },
+            "detach_dir": [0.0, 0.0, 1.0],
+            "lift_distance_m": { "$ref": "in.lift_distance_m" }
+          }
+        },
+        "detached": { "type": "noop" }
+      },
+      "edges": [["START", "pick_detach"], ["pick_detach", "detached"], ["detached", "END"]],
+      "conditional_edges": {},
+      "exit": { "router_field": null, "success_values": ["detached"] },
+      "on_error": "failed"
+    },
+    "grasp_hx5_sg": {
+      "skill": "lfo-grasp-hx5",
+      "inputs": {
+        "target_object_pos": "Vec3",
+        "object_half_size": "Vec3",
+        "arm_id": "int",
+        "max_steps": "int",
+        "effort_stop_threshold": "float",
+        "finger_limit_rad": "float",
+        "min_effort_n": "float",
+        "finger_joint_ratios": "Vec3",
+        "thumb_joint_ratios": "Vec3"
+      },
+      "outputs": {
+        "grasp_steps": { "$ref": "grasp_size_cal2.grasp_steps" },
+        "total_finger_effort": { "$ref": "grasp_size_cal2.total_finger_effort" }
+      },
+      "nodes": {
+        "grasp_size_cal2": {
+          "type": "script",
+          "script": "scripts/lfo/grasp_size_cal2.py",
+          "inputs": {
+            "target_object_pos": { "$ref": "in.target_object_pos" },
+            "object_half_size": { "$ref": "in.object_half_size" },
+            "arm_id": { "$ref": "in.arm_id" },
+            "max_steps": { "$ref": "in.max_steps" },
+            "effort_threshold": 0.45,
+            "effort_stop_threshold": { "$ref": "in.effort_stop_threshold" },
+            "finger_limit_rad": { "$ref": "in.finger_limit_rad" },
+            "min_effort_n": { "$ref": "in.min_effort_n" },
+            "finger_joint_ratios": { "$ref": "in.finger_joint_ratios" },
+            "thumb_joint_ratios": { "$ref": "in.thumb_joint_ratios" }
+          }
+        },
+        "grasped": { "type": "noop" },
+        "not_grasped": { "type": "noop" }
+      },
+      "edges": [["START", "grasp_size_cal2"], ["grasped", "END"], ["not_grasped", "END"]],
+      "conditional_edges": {
+        "grasp_size_cal2": {
+          "router_field": "route",
+          "mapping": { "grasped": "grasped", "failed": "not_grasped" }
+        }
+      },
+      "exit": { "router_field": null, "success_values": ["grasped", "not_grasped"] },
+      "on_error": "failed"
+    },
+    "handover_hx5_sg": {
+      "skill": "lfo-handover-hx5",
+      "inputs": {
+        "giver_arm_id": "int",
+        "receiver_arm_id": "int",
+        "peg_half_size": "Vec3",
+        "peg_length_m": "float",
+        "receiver_wrist_camera": "string",
+        "fallback_camera": "string",
+        "min_effort_n": "float"
+      },
+      "outputs": {
+        "grasp_point": { "$ref": "handover_hx5.grasp_point" },
+        "total_finger_effort": { "$ref": "handover_hx5.total_finger_effort" },
+        "lift_dz_m": { "$ref": "handover_hx5.lift_dz_m" },
+        "used_camera": { "$ref": "handover_hx5.used_camera" }
+      },
+      "nodes": {
+        "handover_hx5": {
+          "type": "script",
+          "script": "scripts/lfo/handover_hx5.py",
+          "inputs": {
+            "giver_arm_id": { "$ref": "in.giver_arm_id" },
+            "receiver_arm_id": { "$ref": "in.receiver_arm_id" },
+            "peg_half_size": { "$ref": "in.peg_half_size" },
+            "peg_length_m": { "$ref": "in.peg_length_m" },
+            "receiver_wrist_camera": { "$ref": "in.receiver_wrist_camera" },
+            "fallback_camera": { "$ref": "in.fallback_camera" },
+            "min_effort_n": { "$ref": "in.min_effort_n" },
+            "left_hand_mirrored": true
+          }
+        },
+        "handed_over": { "type": "noop" },
+        "not_detected": { "type": "noop" },
+        "not_grasped": { "type": "noop" }
+      },
+      "edges": [
+        ["START", "handover_hx5"],
+        ["handed_over", "END"],
+        ["not_detected", "END"],
+        ["not_grasped", "END"]
+      ],
+      "conditional_edges": {
+        "handover_hx5": {
+          "router_field": "route",
+          "mapping": {
+            "handed_over": "handed_over",
+            "not_detected": "not_detected",
+            "not_grasped": "not_grasped"
+          }
+        }
+      },
+      "exit": { "router_field": null, "success_values": ["handed_over", "not_detected", "not_grasped"] },
+      "on_error": "failed"
+    },
+    "align_peg_sg": {
+      "skill": "lfo-align-peg-camera",
+      "inputs": { "perceived_hole_top": "Vec3", "peg_half_size": "Vec3", "arm_id": "int" },
+      "outputs": {
+        "hole_entry_pose": { "$ref": "align_peg_camera.hole_entry_pose" },
+        "final_tilt_deg": { "$ref": "align_peg_camera.final_tilt_deg" },
+        "final_yaw_deg": { "$ref": "align_peg_camera.final_yaw_deg" },
+        "estimated_box_yaw_deg": { "$ref": "align_peg_camera.estimated_box_yaw_deg" },
+        "estimated_tip_pos": { "$ref": "align_peg_camera.estimated_tip_pos" }
+      },
+      "nodes": {
+        "align_peg_camera": {
+          "type": "script",
+          "script": "scripts/lfo/align_peg_camera.py",
+          "inputs": {
+            "perceived_hole_top": { "$ref": "in.perceived_hole_top" },
+            "peg_half_size": { "$ref": "in.peg_half_size" },
+            "arm_id": { "$ref": "in.arm_id" },
+            "front_camera": "head_cam",
+            "side_camera": "gripper0_gripper_cam",
+            "front_view_sign": -1,
+            "side_view_sign": -1,
+            "max_iterations": 38,
+            "hover_clearance_m": 0.015,
+            "use_mobile_base_x": false,
+            "move_to_initial_hover": false,
+            "safe_base_xz_servo": true,
+            "arm_only_fine_thresh_m": 0.020,
+            "snapshot_dir": "outputs/align_snapshots_latest"
+          }
+        },
+        "aligned": { "type": "noop" }
+      },
+      "edges": [["START", "align_peg_camera"], ["align_peg_camera", "aligned"], ["aligned", "END"]],
+      "conditional_edges": {},
+      "exit": { "router_field": null, "success_values": ["aligned"] },
+      "on_error": "failed"
+    },
+    "insert_peg_sg": {
+      "skill": "lfo-insert-nc-pr",
+      "inputs": { "hole_pose": "Se3Pose", "arm_id": "int" },
+      "outputs": {
+        "seated_pose": { "$ref": "insert_and_seat.seated_pose" },
+        "insertion_depth_m": { "$ref": "insert_and_seat.insertion_depth_m" }
+      },
+      "nodes": {
+        "insert_and_seat": {
+          "type": "script",
+          "script": "scripts/lfo/insert_and_seat.py",
+          "inputs": {
+            "hole_pose": { "$ref": "in.hole_pose" },
+            "arm_id": { "$ref": "in.arm_id" },
+            "insert_dir": [0.0, 0.0, -1.0],
+            "approach_clearance_m": 0.0,
+            "lateral_force_threshold_n": 4.0,
+            "seat_force_threshold_n": 40.0,
+            "force_limit_n": 250.0,
+            "compliance_gain_m_per_n": 0.0,
+            "speed_m_s": 0.016,
+            "max_depth_m": 0.105,
+            "min_seat_depth_m": 0.082,
+            "search_radius_m": 0.0035,
+            "control_dt": 0.05,
+            "spiral_pitch_m": 0.0010,
+            "probe_target_depth_m": 0.036,
+            "probe_step_m": 0.00075,
+            "probe_max_steps": 95,
+            "hover_z_offset_m": 0.0,
+            "anchor_depth_to_actual": true,
+            "use_base_dz": false
+          }
+        },
+        "seated": { "type": "noop" },
+        "jammed": { "type": "noop" }
+      },
+      "edges": [["START", "insert_and_seat"], ["seated", "END"], ["jammed", "END"]],
+      "conditional_edges": {
+        "insert_and_seat": {
+          "router_field": "route",
+          "mapping": { "seated": "seated", "jammed": "jammed" }
+        }
+      },
+      "exit": { "router_field": null, "success_values": ["seated", "jammed"] },
+      "on_error": "failed"
+    }
+  }
+}

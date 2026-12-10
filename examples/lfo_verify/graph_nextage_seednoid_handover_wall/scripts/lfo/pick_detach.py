@@ -1,0 +1,1 @@
+../../../../../lfo_skills/skills/lfo-pick-pc-nc/scripts/pick_detach.py
