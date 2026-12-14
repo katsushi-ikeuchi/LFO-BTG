@@ -174,6 +174,47 @@ def _fit_orthogonal_faces_xy(
     return yaw_out, cx_out, cy_out
 
 
+def _fit_dominant_plane(
+    u: np.ndarray,
+    z: np.ndarray,
+    w: np.ndarray,
+    inlier_thresh: float = 0.0015,
+    n_iters: int = 40,
+) -> tuple[float, float, float]:
+    """Fit w = a*u + b*z + c.
+    If all points fit 1 plane (90th-percentile residual < inlier_thresh), use all points.
+    If 2 faces (V-shape) are visible, use deterministic RANSAC to select the larger,
+    more front-facing plane and reject the oblique second face as outliers.
+    """
+    A = np.column_stack([u, z, np.ones(len(u), dtype=np.float64)])
+    coef, _, _, _ = np.linalg.lstsq(A, w, rcond=None)
+    res = np.abs(w - A @ coef)
+    if float(np.percentile(res, 90)) < inlier_thresh:
+        return float(coef[0]), float(coef[1]), float(coef[2])
+
+    rng = np.random.default_rng(42)
+    n = len(u)
+    best_score = -1.0
+    best_mask = None
+    for _ in range(n_iters):
+        idx = rng.choice(n, size=3, replace=False)
+        As = A[idx]
+        if abs(float(np.linalg.det(As))) < 1e-9:
+            continue
+        cs = np.linalg.solve(As, w[idx])
+        if abs(float(cs[0])) > 1.0 or abs(float(cs[1])) > 0.30:
+            continue
+        mask = np.abs(w - A @ cs) < inlier_thresh
+        cnt = int(np.sum(mask))
+        score = float(cnt) / (1.0 + 0.12 * abs(float(cs[0])))
+        if score > best_score:
+            best_score = score
+            best_mask = mask
+    if best_mask is not None and int(np.sum(best_mask)) >= 50:
+        coef, _, _, _ = np.linalg.lstsq(A[best_mask], w[best_mask], rcond=None)
+    return float(coef[0]), float(coef[1]), float(coef[2])
+
+
 def _estimate_pose(
     pts_f: np.ndarray,
     pts_s: np.ndarray,
@@ -238,31 +279,23 @@ def _estimate_pose(
                 best_score = score
                 best_yaw = float(deg)
 
-    # Stage B: Fine exact flat-face least-squares plane fit when |yaw| < 20 deg & tilt < 8 deg
-    if abs(best_yaw) < 20.0 and float(axis[2]) > math.cos(math.radians(8.0)):
+    # Stage B: Robust 1-plane vs 2-plane (RANSAC dominant front-facing face) least-squares fit
+    if float(axis[2]) > math.cos(math.radians(8.0)):
         pf = pts_f[(pts_f[:, 2] >= lo_z) & (pts_f[:, 2] <= hi_z)] if len(pts_f) else np.zeros((0, 3))
         ps = pts_s[(pts_s[:, 2] >= lo_z) & (pts_s[:, 2] <= hi_z)] if len(pts_s) else np.zeros((0, 3))
         yaws_fine = []
         tx_fine = float(axis[0] / max(1e-6, float(axis[2])))
         ty_fine = float(axis[1] / max(1e-6, float(axis[2])))
-        peg_in_span = max(0.008, half_w * 0.65)
         if len(pf) >= 100:
-            ym = float(np.median(pf[:, 1]))
-            pf_in = pf[(np.abs(pf[:, 1] - ym) < peg_in_span) & _front_mask(pf[:, 0], 15, front_view_sign)]
-            if len(pf_in) >= 60:
-                A = np.column_stack([pf_in[:, 1], pf_in[:, 2], np.ones(len(pf_in))])
-                coef, _, _, _ = np.linalg.lstsq(A, pf_in[:, 0], rcond=None)
-                yaws_fine.append(-math.degrees(math.atan(float(coef[0]))))
-                tx_fine = float(coef[1])
+            a_f, b_f, _ = _fit_dominant_plane(pf[:, 1], pf[:, 2], pf[:, 0])
+            yaws_fine.append(-math.degrees(math.atan(a_f)))
+            tx_fine = b_f
         if len(ps) >= 100:
-            xm = float(np.median(ps[:, 0]))
-            ps_in = ps[(np.abs(ps[:, 0] - xm) < peg_in_span) & _front_mask(ps[:, 1], 15, side_view_sign)]
-            if len(ps_in) >= 60:
-                A = np.column_stack([ps_in[:, 0], ps_in[:, 2], np.ones(len(ps_in))])
-                coef, _, _, _ = np.linalg.lstsq(A, ps_in[:, 1], rcond=None)
-                yaws_fine.append(+math.degrees(math.atan(float(coef[0]))))
-                ty_fine = float(coef[1])
-        if yaws_fine:
+            a_s, b_s, _ = _fit_dominant_plane(ps[:, 0], ps[:, 2], ps[:, 1])
+            yaws_fine.append(+math.degrees(math.atan(a_s)))
+            ty_fine = b_s
+        both_agree = (len(yaws_fine) == 2) and (abs(yaws_fine[0] - yaws_fine[1]) < 8.0) and (abs(float(np.mean(yaws_fine))) < 30.0)
+        if yaws_fine and (abs(best_yaw) < 20.0 or both_agree):
             best_yaw = float(np.mean(yaws_fine))
             axis = np.array([tx_fine, ty_fine, 1.0], dtype=np.float64)
             axis = axis / float(np.linalg.norm(axis))
@@ -410,7 +443,7 @@ def run(
                 best_bscore = 1e9
                 best_bxy = (hx, hy)
                 xy0 = top_pts[:, :2]
-                for deg in np.linspace(-45.0, 45.0, 361):
+                for deg in np.linspace(-45.0, 45.0, 1801):
                     rad = math.radians(float(deg))
                     c, s = math.cos(rad), math.sin(rad)
                     rx = c * xy0[:, 0] + s * xy0[:, 1]
@@ -435,11 +468,11 @@ def run(
                         if len(bs0_front) >= 80:
                             sx_lo, sx_hi = np.percentile(bs0_front[:, 0], [0.2, 99.8])
                             sx_mid = 0.5 * float(sx_lo + sx_hi)
-                            if abs(sx_mid - bx_lock) < 0.020:
+                            if (sx_hi - sx_lo) >= 0.174 and abs(sx_mid - bx_lock) < 0.020:
                                 bx_lock = sx_mid
                     locked_box_xy = (bx_lock, by_lock)
                     locked_box_yaw = best_byaw
-                    locked_top_y_hi = float(np.percentile(top_pts[:, 1], 99.5 if int(side_view_sign) < 0 else 0.5))
+                    locked_top_y_hi = float(np.percentile(top_pts[:, 1], 99.95 if int(side_view_sign) < 0 else 0.05))
                     print(f"[lfo-align-peg-camera] locked unoccluded box top ({front_camera}, {len(top_pts)} pts, box_s0={len(box_s0)}): cx={bx_lock:+.4f} cy={by_lock:+.4f} yaw={best_byaw:+.2f} deg")
 
     snap_path = Path(snapshot_dir) if snapshot_dir else None
@@ -472,24 +505,24 @@ def run(
             if not refined_x_from_side and len(box_s) >= 200 and abs(locked_box_yaw) < 5.0:
                 y_edge = float(np.percentile(box_s[:, 1], 5.0 if int(side_view_sign) < 0 else 95.0))
                 bs_front = box_s[np.abs(box_s[:, 1] - y_edge) <= 0.004]
-                if len(bs_front) >= 2000:
+                if len(bs_front) >= 200:
                     sx_lo, sx_hi = np.percentile(bs_front[:, 0], [0.2, 99.8])
                     sx_mid = 0.5 * float(sx_lo + sx_hi)
-                    if abs(sx_mid - locked_box_xy[0]) < 0.020:
-                        by_new = locked_box_xy[1]
-                        if locked_top_y_hi is not None:
-                            sy_mid = 0.5 * (y_edge + locked_top_y_hi)
-                            if abs(sy_mid - locked_box_xy[1]) < 0.015:
-                                by_new = sy_mid
-                        # Also refine box_yaw from the close-up flat front face (0.01 deg accuracy)
-                        A_b = np.column_stack([bs_front[:, 0], np.ones(len(bs_front))])
-                        coef_b, _, _, _ = np.linalg.lstsq(A_b, bs_front[:, 1], rcond=None)
-                        yaw_side = float(math.degrees(math.atan(float(coef_b[0]))))
-                        if abs(yaw_side - locked_box_yaw) < 5.0:
-                            locked_box_yaw = yaw_side
-                        locked_box_xy = (sx_mid, by_new)
-                        refined_x_from_side = True
-                        print(f"[lfo-align-peg-camera] refined box_xy/yaw from {side_camera} ({len(bs_front)} pts): cx={sx_mid:+.4f} cy={by_new:+.4f} yaw={locked_box_yaw:+.2f} deg")
+                    bx_new = sx_mid if ((sx_hi - sx_lo) >= 0.174 and abs(sx_mid - locked_box_xy[0]) < 0.020) else locked_box_xy[0]
+                    by_new = locked_box_xy[1]
+                    if locked_top_y_hi is not None:
+                        sy_mid = 0.5 * (y_edge + locked_top_y_hi)
+                        if abs(sy_mid - locked_box_xy[1]) < 0.015:
+                            by_new = sy_mid
+                    # Always refine box_yaw from the close-up flat front face (immune to edge occlusion)
+                    A_b = np.column_stack([bs_front[:, 0], np.ones(len(bs_front))])
+                    coef_b, _, _, _ = np.linalg.lstsq(A_b, bs_front[:, 1], rcond=None)
+                    yaw_side = float(math.degrees(math.atan(float(coef_b[0]))))
+                    if abs(yaw_side - locked_box_yaw) < 5.0:
+                        locked_box_yaw = yaw_side
+                    locked_box_xy = (bx_new, by_new)
+                    refined_x_from_side = True
+                    print(f"[lfo-align-peg-camera] refined box_xy/yaw from {side_camera} ({len(bs_front)} pts, span_x={sx_hi-sx_lo:.4f}): cx={bx_new:+.4f} cy={by_new:+.4f} yaw={locked_box_yaw:+.2f} deg")
             box_cx, box_cy = locked_box_xy
             box_yaw = locked_box_yaw
         elif valid_box_fit and abs(box_yaw) < 10.0:
@@ -515,15 +548,16 @@ def run(
             if (
                 tilt_deg < 0.25
                 and abs(yaw_deg) < 0.25
-                and abs(err_x) < 0.00045
-                and abs(err_y) < 0.00045
+                and abs(err_x) < 0.00025
+                and abs(err_y) < 0.00025
                 and abs(float(tip_xyz[2]) - (box_top_z + float(hover_clearance_m))) < 0.003
             ):
                 break
             ee_now = obs["arms"][aid]["ee_pose"]
             if tilt_deg > 3.0 and not base_locked:
                 r_cmd = _quat_wxyz_to_rotmat(ee_now["rotation"])
-            if (tilt_deg >= 0.12 or abs(yaw_deg) >= 0.12) and (not base_locked or (len(pts_f) >= 150 and len(pts_s) >= 150)):
+            ori_outlier = base_locked and (tilt_deg > 4.0 or abs(yaw_deg) > 8.0)
+            if (not ori_outlier) and (tilt_deg >= 0.12 or abs(yaw_deg) >= 0.12) and (not base_locked or (len(pts_f) >= 150 and len(pts_s) >= 150)):
                 if base_locked:
                     ori_gain = 0.45
                     yaw_gain = 0.35
@@ -548,7 +582,7 @@ def run(
                 min_safe_z = box_top_z + 0.025
                 dz = float(np.clip((min_safe_z + 0.010 - float(tip_xyz[2])) * 0.85, 0.0, 0.030)) if float(tip_xyz[2]) < min_safe_z else 0.0
             else:
-                target_tip_z = box_top_z + (0.020 if (abs(err_x) > 0.010 or abs(err_y) > 0.010) else float(hover_clearance_m))
+                target_tip_z = box_top_z + (0.015 if (abs(err_x) > 0.003 or abs(err_y) > 0.003) else float(hover_clearance_m))
                 dz = float(np.clip((target_tip_z - float(tip_xyz[2])) * 0.65, -0.025, 0.025))
 
             if (
@@ -662,24 +696,24 @@ def run(
             if not refined_x_from_side and len(box_s) >= 200 and abs(locked_box_yaw) < 5.0:
                 y_edge = float(np.percentile(box_s[:, 1], 5.0 if int(side_view_sign) < 0 else 95.0))
                 bs_front = box_s[np.abs(box_s[:, 1] - y_edge) <= 0.004]
-                if len(bs_front) >= 2000:
+                if len(bs_front) >= 200:
                     sx_lo, sx_hi = np.percentile(bs_front[:, 0], [0.2, 99.8])
                     sx_mid = 0.5 * float(sx_lo + sx_hi)
-                    if abs(sx_mid - locked_box_xy[0]) < 0.020:
-                        by_new = locked_box_xy[1]
-                        if locked_top_y_hi is not None:
-                            sy_mid = 0.5 * (y_edge + locked_top_y_hi)
-                            if abs(sy_mid - locked_box_xy[1]) < 0.015:
-                                by_new = sy_mid
-                        # Also refine box_yaw from the close-up flat front face (0.01 deg accuracy)
-                        A_b = np.column_stack([bs_front[:, 0], np.ones(len(bs_front))])
-                        coef_b, _, _, _ = np.linalg.lstsq(A_b, bs_front[:, 1], rcond=None)
-                        yaw_side = float(math.degrees(math.atan(float(coef_b[0]))))
-                        if abs(yaw_side - locked_box_yaw) < 5.0:
-                            locked_box_yaw = yaw_side
-                        locked_box_xy = (sx_mid, by_new)
-                        refined_x_from_side = True
-                        print(f"[lfo-align-peg-camera] refined box_xy/yaw from {side_camera} ({len(bs_front)} pts): cx={sx_mid:+.4f} cy={by_new:+.4f} yaw={locked_box_yaw:+.2f} deg")
+                    bx_new = sx_mid if ((sx_hi - sx_lo) >= 0.174 and abs(sx_mid - locked_box_xy[0]) < 0.020) else locked_box_xy[0]
+                    by_new = locked_box_xy[1]
+                    if locked_top_y_hi is not None:
+                        sy_mid = 0.5 * (y_edge + locked_top_y_hi)
+                        if abs(sy_mid - locked_box_xy[1]) < 0.015:
+                            by_new = sy_mid
+                    # Always refine box_yaw from the close-up flat front face (immune to edge occlusion)
+                    A_b = np.column_stack([bs_front[:, 0], np.ones(len(bs_front))])
+                    coef_b, _, _, _ = np.linalg.lstsq(A_b, bs_front[:, 1], rcond=None)
+                    yaw_side = float(math.degrees(math.atan(float(coef_b[0]))))
+                    if abs(yaw_side - locked_box_yaw) < 5.0:
+                        locked_box_yaw = yaw_side
+                    locked_box_xy = (bx_new, by_new)
+                    refined_x_from_side = True
+                    print(f"[lfo-align-peg-camera] refined box_xy/yaw from {side_camera} ({len(bs_front)} pts, span_x={sx_hi-sx_lo:.4f}): cx={bx_new:+.4f} cy={by_new:+.4f} yaw={locked_box_yaw:+.2f} deg")
             box_cx, box_cy = locked_box_xy
             box_yaw = locked_box_yaw
         elif valid_box_fit and abs(box_yaw) < 10.0:

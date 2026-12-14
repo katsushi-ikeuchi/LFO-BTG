@@ -232,6 +232,8 @@ class RssTwoDeskWorld:
         self._finger_coords = {aid: list(self.sim.gripper(s).coords) for aid, s in self._side.items()}
         self._cmd_tcp_pos: dict[int, np.ndarray | None] = {0: None, 1: None}
         self._last_servol_pose: dict[int, np.ndarray | None] = {0: None, 1: None}
+        self._servol_p_trim: dict[int, np.ndarray] = {0: np.zeros(3), 1: np.zeros(3)}
+        self._servol_r_trim: dict[int, np.ndarray] = {0: np.zeros(3), 1: np.zeros(3)}
         self._servol_repeat: dict[int, int] = {0: 0, 1: 0}
 
         # Mobile base offset between virtual base and Redmond mobile_base:
@@ -498,6 +500,22 @@ class RssTwoDeskWorld:
                     if float(np.linalg.norm(q_cur[:3] - q1[:3])) < 0.002 and abs(float(q_cur[3] - q1[3])) < 0.003:
                         break
                     self._step(2)
+            if self.mode == "handover" and dist < 0.010 and abs(dyaw_deg) < 0.01:
+                peg_p = np.asarray(self.sim["square_peg"].pose, dtype=np.float64)
+                R_peg = Rot.from_quat(peg_p[3:7]).as_matrix()
+                ax = R_peg[:, 1]
+                if ax[2] < 0:
+                    ax = -ax
+                gt_tilt = float(np.degrees(np.arccos(np.clip(ax[2], -1.0, 1.0))))
+                fx = R_peg[:, 0]
+                gt_yaw = float(((np.degrees(np.arctan2(fx[1], fx[0])) + 45.0) % 90.0) - 45.0)
+                tip_p = peg_p[:3] - (self.peg_len / 2.0) * ax
+                print(
+                    f"[base_dz] d=({dx*1000:+.2f},{dy*1000:+.2f},{dz*1000:+.2f})mm "
+                    f"gt_tilt={gt_tilt:.3f} gt_yaw={gt_yaw:+.3f} deg "
+                    f"tip_xy=({tip_p[0]*1000:+.2f},{(tip_p[1]-0.5)*1000:+.2f})mm tip_z={tip_p[2]*1000:.2f}mm",
+                    flush=True,
+                )
             out = self._base_pose_dict()
             out["status"] = "completed"
             return out
@@ -569,6 +587,8 @@ class RssTwoDeskWorld:
 
         if method in ("robot.movel", "robot.movel_smooth_ori"):
             self._last_servol_pose[aid] = None
+            self._servol_p_trim[aid] = np.zeros(3)
+            self._servol_r_trim[aid] = np.zeros(3)
             pose = np.asarray(params["pose"], dtype=np.float64)
             vel = float(params.get("velocity", 0.08))
             pos_goal = pose[:3]
@@ -632,8 +652,14 @@ class RssTwoDeskWorld:
                     p_err = pos_goal - np.asarray(p_act, dtype=np.float64)
                     r_err = Rot.from_quat(q_goal_xyzw) * Rot.from_quat(np.asarray(q_act, dtype=np.float64)).inv()
                     if float(np.linalg.norm(p_err)) > 0.0002 or float(r_err.magnitude()) > 0.0012:
-                        p_trim = pos_goal + 0.55 * p_err
-                        q_trim = (Rot.from_rotvec(0.55 * r_err.as_rotvec()) * Rot.from_quat(q_goal_xyzw)).as_quat()
+                        dp = np.clip(0.55 * p_err, -0.004, 0.004)
+                        dr = r_err.as_rotvec() * 0.55
+                        if float(np.linalg.norm(dr)) > 0.025:
+                            dr = dr * (0.025 / float(np.linalg.norm(dr)))
+                        self._servol_p_trim[aid] = dp.copy()
+                        self._servol_r_trim[aid] = dr.copy()
+                        p_trim = pos_goal + dp
+                        q_trim = (Rot.from_rotvec(dr) * Rot.from_quat(q_goal_xyzw)).as_quat()
                         q0 = self.q_target[coords].copy()
                         self._solve_arm_dls_6dof(side, aid, p_trim, q_trim, max_iter=15)
                         q1 = self.q_target[coords].copy()
@@ -650,11 +676,17 @@ class RssTwoDeskWorld:
             p_act, q_act = self.sim.arm(side).ee_pose(self.sim.state)
             dist = float(np.linalg.norm(pos_goal - np.asarray(p_act, dtype=np.float64)))
             ang = float((Rot.from_quat(q_goal_xyzw) * Rot.from_quat(np.asarray(q_act, dtype=np.float64)).inv()).magnitude())
-            if dist < 0.10 and ang < 0.40:
-                self._solve_arm_dls_6dof(side, aid, pos_goal, q_goal_xyzw, max_iter=25)
+            if self.mode == "handover" and aid == 1 and dist < 0.020 and ang < 0.08:
+                p_solve = pos_goal + self._servol_p_trim[aid]
+                q_solve = (Rot.from_rotvec(self._servol_r_trim[aid]) * Rot.from_quat(q_goal_xyzw)).as_quat()
             else:
-                self._solve_arm_lm(side, aid, pos_goal, q_goal_xyzw)
-                self._solve_arm_dls_6dof(side, aid, pos_goal, q_goal_xyzw, max_iter=15)
+                p_solve = pos_goal
+                q_solve = q_goal_xyzw
+            if dist < 0.10 and ang < 0.40:
+                self._solve_arm_dls_6dof(side, aid, p_solve, q_solve, max_iter=25)
+            else:
+                self._solve_arm_lm(side, aid, p_solve, q_solve)
+                self._solve_arm_dls_6dof(side, aid, p_solve, q_solve, max_iter=15)
             q1 = self.q_target[coords].copy()
             self._cmd_tcp_pos[aid] = pos_goal.copy()
             n_ramp = 10 if self.mode == "handover" else 2
@@ -669,6 +701,10 @@ class RssTwoDeskWorld:
                 if ax[2] < 0:
                     ax = -ax
                 gt_tilt = float(np.degrees(np.arccos(np.clip(ax[2], -1.0, 1.0))))
+                # Peg cross-section face normal in XY (local +X axis) -> yaw mod 90 deg
+                fx = R_peg[:, 0]
+                gt_yaw = float(((np.degrees(np.arctan2(fx[1], fx[0])) + 45.0) % 90.0) - 45.0)
+                tip_p = peg_p[:3] - (self.peg_len / 2.0) * ax
                 p_post, q_post = self.sim.arm(side).ee_pose(self.sim.state)
                 ee_r_err = float(np.degrees((Rot.from_quat(q_goal_xyzw) * Rot.from_quat(np.asarray(q_post, dtype=np.float64)).inv()).magnitude()))
                 dofs = self.sim.arm(side).arm_dofs
@@ -680,8 +716,9 @@ class RssTwoDeskWorld:
                 j_idx = int(np.argmin(np.minimum(m_lo, m_hi)))
                 j_mgn = float(min(m_lo[j_idx], m_hi[j_idx]))
                 print(
-                    f"[servol aid=1] gt_tilt={gt_tilt:.3f} deg ax=({ax[0]:+.4f},{ax[1]:+.4f},{ax[2]:+.4f}) "
-                    f"peg_xy=({peg_p[0]*1000:+.2f},{(peg_p[1]-0.5)*1000:+.2f})mm ee_r_err={ee_r_err:.3f} deg j{j_idx+1}_mgn={j_mgn:.3f}",
+                    f"[servol aid=1] gt_tilt={gt_tilt:.3f} gt_yaw={gt_yaw:+.3f} deg "
+                    f"tip_xy=({tip_p[0]*1000:+.2f},{(tip_p[1]-0.5)*1000:+.2f})mm tip_z={tip_p[2]*1000:.2f}mm "
+                    f"ee_r_err={ee_r_err:.3f} deg j{j_idx+1}_mgn={j_mgn:.3f}",
                     flush=True,
                 )
             return {"status": "ok"}

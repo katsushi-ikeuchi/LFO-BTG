@@ -1,0 +1,1 @@
+../../../../../lfo_skills/skills/lfo-grasp-hx5/scripts/grasp_size_cal2.py
