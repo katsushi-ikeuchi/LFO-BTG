@@ -1,10 +1,10 @@
 ---
 name: lfo-grasp-active-force-hx5
 description: >
-  Executes the RSS-trained Active-force closure SAC policy (hx5_rss_active_force.npz)
-  on the 20-DOF Robotis HX5-D20 right or left hand. Supports 3.5-7.0 cm objects with
-  wrist-local observations (invariant to room coordinates and arm posture) and upright
-  orientation-preserving fingertip pinch.
+  [PREFERRED over legacy lfo-grasp-hx5] Executes the RSS-trained Active-force closure SAC policy
+  (hx5_rss_active_force.npz) on the 20-DOF Robotis HX5-D20 right or left hand. Use for precision
+  fingertip pinch grasping of 3.5-7.0 cm tabletop objects (cubes, spheres, small cylinders, cups)
+  at any room coordinates with upright orientation preservation.
 gap:
   exit_conditions:
     grasped: Force-balanced active-force pinch grasp achieved.

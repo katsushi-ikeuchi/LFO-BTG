@@ -1,9 +1,11 @@
 ---
 name: lfo-grasp-hx5
 description: >
-  Executes the trained size_cal2.py (active_size.zip) SAC closed-loop 20-DOF
-  multi-finger grasp controller on the Robotis HX5-D20 right hand. Use when
-  closing or grasping an object with the Robotis HX5-D20 five-finger hand.
+  [LEGACY] Backwards-compatible wrapper for the old tabletop size_cal2.py (active_size.zip)
+  policy (fixed tabletop world coords around [0, -0.5, 0.515], right hand only).
+  Do NOT select for new tasks; instead use the PREFERRED RSS wrist-local skills:
+  lfo-grasp-active-force-hx5 (precision pinch), lfo-grasp-passive-force-hx5 (cylindrical/box power grasp),
+  or lfo-grasp-passive-form-hx5 (door levers/handles).
 gap:
   exit_conditions:
     grasped: Force-balanced multi-finger grasp achieved via size_cal2.py SAC policy.

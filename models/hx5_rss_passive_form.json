@@ -1,0 +1,42 @@
+{
+  "grasp_type": "passive_form_closure",
+  "obs_dim": 64,
+  "act_dim": 2,
+  "obs_layout": [
+    "lever_center_palm_local (3)",
+    "lever_half_size (3)",
+    "fingertips_palm_local (15)",
+    "finger_q (20)",
+    "finger_effort_div20 (20)",
+    "prev_action (2)",
+    "step_progress (1)"
+  ],
+  "action_layout": [
+    "a_thumb_delta (scale 0.030 rad)",
+    "a_finger_delta (scale 0.050 rad)"
+  ],
+  "preshape_q_default": [
+    0.10000000149011612,
+    -1.2000000476837158,
+    0.15000000596046448,
+    0.10000000149011612,
+    0.0,
+    0.15000000596046448,
+    0.20000000298023224,
+    0.15000000596046448,
+    0.0,
+    0.15000000596046448,
+    0.20000000298023224,
+    0.15000000596046448,
+    0.0,
+    0.15000000596046448,
+    0.20000000298023224,
+    0.15000000596046448,
+    0.0,
+    0.15000000596046448,
+    0.20000000298023224,
+    0.15000000596046448
+  ],
+  "approach": "Front-above approach (-Y, +Z) toward horizontal lever; 4 fingers reach into 5.9 cm back gap and hook underneath lever core.",
+  "left_hand_mirror_rule": "Negate palm-local Y for lever_center and fingertips; finger_q, efforts, and action unchanged."
+}
