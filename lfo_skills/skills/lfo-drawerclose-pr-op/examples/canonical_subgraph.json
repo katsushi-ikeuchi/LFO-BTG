@@ -1,0 +1,37 @@
+{
+  "skill": "lfo-drawerclose-pr-op",
+  "inputs": {"ee_pose_before": "Se3Pose"},
+  "nodes": {
+    "drawer_close": {
+      "type": "script",
+      "script": "scripts/drawer_close.py",
+      "inputs": {
+        "ee_pose_before": {"$ref": "in.ee_pose_before"},
+        "arm_id": 0,
+        "push_dir": [1.0, 0.0, 0.0],
+        "stop_force_threshold_n": 3.0
+      }
+    },
+    "closed": {"type": "noop"}
+  },
+  "edges": [
+    ["START", "drawer_close"],
+    ["closed", "END"]
+  ],
+  "conditional_edges": {
+    "drawer_close": {
+      "router_field": "route",
+      "mapping": {
+        "closed": "closed"
+      }
+    }
+  },
+  "outputs": {
+    "ee_pose_after": {"$ref": "drawer_close.ee_pose_after"},
+    "moved_distance_m": {"$ref": "drawer_close.moved_distance_m"},
+    "final_drag_force_n": {"$ref": "drawer_close.final_drag_force_n"},
+    "final_slide_dir": {"$ref": "drawer_close.final_slide_dir"}
+  },
+  "exit": {"router_field": null, "success_values": ["closed"]},
+  "on_error": "failed"
+}
