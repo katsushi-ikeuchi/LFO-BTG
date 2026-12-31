@@ -2,6 +2,11 @@
 
 Self-contained robotics research repository for **Learning-from-Observation (LfO) skill composition** with **Mobile Franka Panda + 20-DOF Robotis HX5-D20 Right Hand**, zero-oracle RGB-D perception, and deterministic GaP v3 DAG execution.
 
+## Paper
+- **LFO-BTG: A Symbolic Connection Approach for Decoupling Probabilistic VLM Planning and Execution via First-Principles Skills and Typed Behavior Trees**  
+  Yoshihiro Sato, Sunhwi Kang, and Katsushi Ikeuchi  
+  📄 [Paper PDF (`docs/2026-12-30-LFO_BTG.pdf`)](docs/2026-12-30-LFO_BTG.pdf)
+
 ## Robots
 | Robot Name | Embodiment | Environments |
 |---|---|---|
@@ -24,7 +29,7 @@ LFO/
 ├── examples/lfo_verify/ # Simulation environments & GaP v3 workflow runners
 ├── assets/panda_hx5/    # Robotis HX5-D20 + Franka custom wrist-camera URDF & STL meshes
 ├── models/              # Trained SAC grasp policy weights (active_size.zip)
-├── docs/slides/         # Editable 16:9 PowerPoint (.pptx) decks
+├── docs/                # Project paper (2026-12-30-LFO_BTG.pdf) & slides/ (.pptx decks)
 ├── gap/ & gap-core/     # Lightweight GaP v3 runtime & core contracts
 └── third_party/         # Local robosuite (gitignored, installed editable in .venv)
 ```
