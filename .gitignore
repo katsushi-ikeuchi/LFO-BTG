@@ -32,3 +32,10 @@ examples/lfo_verify/assets/robotis_hx5_right_gripper.xml
 .DS_Store
 .vscode/
 .idea/
+
+# Secrets / Environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
